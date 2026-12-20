@@ -346,3 +346,14 @@ footer.tiny button:hover{opacity:1}
 .acct dt{color:var(--soft);font-size:12px}
 .acct dd{margin:2px 0 0;font-weight:600;display:flex;align-items:center;gap:10px;justify-content:space-between}
 .acct dd b{font-size:22px;letter-spacing:.06em;font-variant-numeric:tabular-nums}
+#toast{position:fixed;left:50%;bottom:calc(var(--dock) + 40px);transform:translate(-50%,20px);opacity:0;z-index:70;background:#1d2a40;border:1px solid var(--gold);color:var(--ink);padding:12px 18px;border-radius:14px;box-shadow:0 18px 40px rgba(0,0,0,.5);transition:.25s;max-width:calc(100vw - 32px);text-align:center;pointer-events:none}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+/* letter */
+.letter{max-width:720px;margin:0 auto;background:#fbf6ec;color:#2b2218;border-radius:6px;padding:clamp(28px,6vw,64px);box-shadow:0 30px 80px rgba(0,0,0,.5),inset 0 0 80px rgba(160,120,60,.12);position:relative;background-image:repeating-linear-gradient(transparent 0 35px,rgba(120,90,50,.08) 35px 36px)}
+.letter::before{content:"";position:absolute;top:-10px;left:50%;transform:translateX(-50%) rotate(-2deg);width:130px;height:30px;background:rgba(255,210,150,.55);box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.lhead{display:flex;justify-content:space-between;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#9a7a52;margin-bottom:26px}
+.letter p{font-family:Caveat,cursive;font-size:clamp(23px,2.6vw,27px);line-height:1.45;margin:0 0 18px}
+.letter .dear{font-size:clamp(28px,3vw,34px);font-weight:700;color:#7a3b16}
+.letter .sign{margin-top:30px}.letter .sign b{font-size:42px;color:#7a3b16}
+.row.center{justify-content:center}
+.fireacts a.chip{text-decoration:none;color:inherit;display:inline-flex;align-items:center;gap:6px}

@@ -114,7 +114,12 @@ float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*noise(p);p*=2.03;a*=
 export function startScene(canvas, opts = {}) {
   const reduced = !!opts.reduced;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
+  // Quality: start lighter on modest phones, then step down further if the frame rate drops.
+  const coarse = matchMedia('(pointer: coarse)').matches, cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 4;
+  const saveData = navigator.connection && navigator.connection.saveData;
+  let tier = saveData || (coarse && (cores <= 4 || mem <= 3)) ? 0 : coarse ? 1 : 2;   // 0 low, 1 medium, 2 high
+  const DPR = devicePixelRatio || 1;
+  renderer.setPixelRatio(Math.min(DPR, [1, 1.3, 1.75][tier]));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
@@ -212,7 +217,7 @@ export function startScene(canvas, opts = {}) {
   const ash = new THREE.Mesh(new THREE.CircleGeometry(1.05, 48), ashMat);
   ash.rotation.x = -Math.PI / 2; ash.position.y = 0.0; ash.receiveShadow = true; scene.add(ash);
 
-  const bk = barkSet(512, false), ch = barkSet(256, true);
+  const bk = barkSet(tier ? 512 : 256, false), ch = barkSet(tier ? 256 : 128, true);
   bk.map.repeat.set(2, 1); bk.normal.repeat.set(2, 1);
   const logMat = new THREE.MeshStandardMaterial({ map: bk.map, normalMap: bk.normal, normalScale: new THREE.Vector2(1.8, 1.8), roughness: 0.93 });
   const burntMat = new THREE.MeshStandardMaterial({ map: ch.map, normalMap: ch.normal, roughness: 1 });
@@ -421,11 +426,23 @@ export function startScene(canvas, opts = {}) {
     fg.attributes.position.needsUpdate = true;
   }
 
+  function applyTier() {
+    renderer.setPixelRatio(Math.min(DPR, [1, 1.3, 1.75][tier])); composer.setPixelRatio(renderer.getPixelRatio());
+    fire.castShadow = tier > 0; fire.shadow.mapSize.set(tier > 1 ? 1024 : 512, tier > 1 ? 1024 : 512);
+    if (fire.shadow.map) { fire.shadow.map.dispose(); fire.shadow.map = null; }
+    bloom.enabled = tier > 0;
+    fg.setDrawRange(0, [1100, 2200, FN][tier]); eg.setDrawRange(0, [120, 180, EN][tier]);
+    resize();
+  }
+  applyTier();
+  let fpsT = 0, fpsN = 0, warm = 0;
   function frame(now) {
     if (!running) return;
     requestAnimationFrame(frame);
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    if (!visible || paused || document.hidden) return;
+    const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
+    if (!visible || paused || document.hidden) { fpsT = fpsN = 0; return; }
+    // watch the frame rate for a couple of seconds at a time, and go lighter if it struggles
+    if (raw < 0.5) { warm += raw; if (warm > 1.5) { fpsT += raw; fpsN++; if (fpsT > 2) { if (fpsN / fpsT < 38 && tier > 0) { tier--; applyTier(); warm = 0; } fpsT = fpsN = 0; } } }
     step(dt); controls.update(); composer.render();
   }
   if (reduced) { step(1.3); controls.update(); composer.render(); setTimeout(() => composer.render(), 300); }
@@ -439,6 +456,7 @@ export function startScene(canvas, opts = {}) {
       const w = canvas.clientWidth, h = canvas.clientHeight, v = new THREE.Vector3();
       return seatPts.map(p => { v.copy(p).project(camera); return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, ok: v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 }; });
     },
+    quality() { return ['low', 'medium', 'high'][tier]; },
     renderOnce() { step(0.016); controls.update(); composer.render(); },
     pause() { paused = true; },
     resume() { paused = false; last = performance.now(); resize(); },

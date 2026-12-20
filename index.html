@@ -19,7 +19,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 6c6 12 16 16 16 30a16 16 0 0 1-32 0c0-8 5-12 8-18 2 6 4 8 6 8-2-8 0-14 2-20z' fill='%23ff7a2f'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 </head>
 <body>
@@ -59,6 +59,7 @@
         <button class="btn ghost" id="heroPlay">Play Christmas music</button>
       </div>
       <div class="fireacts">
+        <a class="chip" href="#/letter"><span aria-hidden="true">💌</span> A letter from Caleb</a>
         <button type="button" class="chip" id="lanternOpen"><span aria-hidden="true">🏮</span> Light a lantern</button>
         <button type="button" class="chip" id="mallowOpen"><span aria-hidden="true">🔥</span> Roast a marshmallow</button>
       </div>
@@ -111,6 +112,24 @@
       <div class="row between"><span class="note" id="mstatus">Photos are visible to everyone with the link to this site.</span><button class="btn" id="msend" type="submit">Share memory</button></div>
     </form>
     <div class="gallery" id="gallery"><div class="empty">Opening the album…</div></div>
+  </div>
+</section>
+
+<!-- LETTER -->
+<section class="page" id="page-letter" hidden>
+  <div class="wrap pad">
+    <article class="letter">
+      <div class="lhead"><span>Caleb's Cove</span><span id="ldate">December</span></div>
+      <p class="dear">Dear friend,</p>
+      <p>Wherever you're reading this from, whether there's snow outside your window or the sun is blazing, thank you for stopping by the fire.</p>
+      <p>This year asked a lot of all of us. Some of us lost people we love. Some of us started over. Some of us just kept going, quietly, one day at a time, and that counts for more than we give it credit for. If you're here, you made it through another year. I hope you'll take a moment to be proud of that.</p>
+      <p>I built the Cove because I wanted a place where we could pause and notice the good: the friends who called at just the right time, the lessons that hurt but helped, and the small, ordinary moments that turned out to be the ones we remember.</p>
+      <p>Christmas means different things to different people. For me, it's about light breaking into dark places, and the hope that comes with it. Whatever you celebrate or believe, I hope this season brings you some rest, some warmth, and people who make you feel at home.</p>
+      <p>As the year closes, be gentle with yourself. Forgive what needs forgiving. Keep what's worth keeping. And carry the people and the hope that got you here into the year ahead.</p>
+      <p>Pull up a log and stay as long as you like. And before you go, leave a little light for the next person who comes by.</p>
+      <p class="sign">With love and gratitude,<br><b>Caleb</b></p>
+    </article>
+    <div class="row center" style="margin-top:28px"><a class="btn" href="#/wall">Pin what you're grateful for</a><button type="button" class="btn ghost" id="letterLantern">Light a lantern</button></div>
   </div>
 </section>
 
@@ -371,9 +390,9 @@
 </aside>
 <audio id="audio" preload="none"></audio>
 
-<script src="config.js?v=9"></script>
+<script src="config.js?v=10"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 <script type="module">
 const canvas=document.getElementById('world');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;

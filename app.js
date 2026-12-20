@@ -51,9 +51,11 @@ const db = {
     if (error) throw error; return data;
   },
   async add(t, row) {
+    guard(t, row);
     if (DEMO) return local.add(t, row);
     const { data, error } = await sb.from(t).insert(row).select('id').single();
-    if (error) throw error; return data;
+    if (error) { const m = String(error.message || ''); if (/keep it kind/.test(m)) toast(KIND); else if (/slow down/.test(m)) toast(SLOW); throw error; }
+    recent.push([t, Date.now()]); return data;
   },
   async heart(t, id, delta) {
     if (DEMO) return local.patch(t, id, r => { r.hearts = Math.max(0, (r.hearts || 0) + delta); });
@@ -78,10 +80,25 @@ const db = {
   },
   photoUrl(row) { return DEMO ? row.url : sb.storage.from('memories').getPublicUrl(row.path).data.publicUrl; }
 };
+/* ---------- spam protection (the database enforces the same rules) ---------- */
+const BAD = /(^|[^a-z])(f+u+c+k+\w*|sh[i1]+t+(s|ty|ter|head|hole|e)?|b[i1]+t+c+h+\w*|c+u+n+t+\w*|p+u+s+s+y+|a+s+s+h+o+l+e+\w*|wh[o0]+r+e+s?|sl+u+t+s?|n+[i1]+g+g+\w*|f+a+g+\w*|r+e+t+a+r+d+\w*|b+a+s+t+a+r+d+\w*|m+o+t+h+e+r+f+\w*|k+[i1]+l+l+ y+o+u+r+s+e+l+f+)([^a-z]|$)/i;
+const KIND = 'Let\'s keep the Cove kind. Please reword that and try again.', SLOW = 'You\'re posting very fast. Take a breath and try again in a minute.';
+const recent = [];
+function toast(msg) {
+  let t = document.getElementById('toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+  t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 4500);
+}
+function guard(t, row) {
+  const txt = ['name', 'text', 'caption', 'title', 'artist', 'message', 'wish', 'city'].map(k => row[k] || '').join(' ');
+  if (BAD.test(txt)) { toast(KIND); throw new Error('kind'); }
+  const lim = t === 'memories' ? 4 : 6, now = Date.now();
+  if (recent.filter(([tt, at]) => tt === t && now - at < 60000).length >= lim) { toast(SLOW); throw new Error('slow'); }
+  if (DEMO) recent.push([t, now]);
+}
 const demoNote = 'Preview mode: saved on this device only until the shared database is connected.';
 
 /* ---------- router ---------- */
-const PAGES = ['home', 'wall', 'memories', 'wishes', 'guestbook', 'games', 'card', 'music', 'admin'];
+const PAGES = ['home', 'letter', 'wall', 'memories', 'wishes', 'guestbook', 'games', 'card', 'music', 'admin'];
 let current = null;
 function route() {
   const r = (location.hash.replace(/^#\/?/, '') || 'home').split(/[/?]/)[0];
@@ -102,7 +119,7 @@ function route() {
   if (page === 'wishes') loadWishes();
   if (page === 'card') drawCard();
   if (page === 'admin') adminPage();
-  document.title = page === 'home' ? "Caleb's Cove" : ({ wall: 'Gratitude wall', memories: 'Memories', guestbook: 'Guestbook', wishes: 'Wishes for 2027', card: 'Send a card', games: 'Games', music: 'Music', admin: 'Host corner' }[page] + " · Caleb's Cove");
+  document.title = page === 'home' ? "Caleb's Cove" : ({ wall: 'Gratitude wall', memories: 'Memories', letter: 'A letter from Caleb', guestbook: 'Guestbook', wishes: 'Wishes for 2027', card: 'Send a card', games: 'Games', music: 'Music', admin: 'Host corner' }[page] + " · Caleb's Cove");
 }
 const nav = $('nav');
 const navState = () => nav.classList.toggle('solid', current !== 'home' || scrollY > 60);
@@ -1059,6 +1076,8 @@ $('acctCopy').onclick = async () => {
   catch (e) { const r = document.createRange(); r.selectNodeContents($('acctNo')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); $('acctCopy').textContent = 'Selected'; }
   setTimeout(() => { $('acctCopy').textContent = 'Copy'; }, 2000);
 };
+$('ldate').textContent = new Date().toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+$('letterLantern').onclick = () => { location.hash = '#/'; setTimeout(() => $('lanternOpen').click(), 300); };
 loadSongs();
 route();
 }
