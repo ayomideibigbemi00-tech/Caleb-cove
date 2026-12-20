@@ -654,6 +654,13 @@ if (sb) { const today = new Date().toISOString().slice(0, 10); if (store.get('co
       renderHere();
     }).subscribe(status => { if (status === 'SUBSCRIBED') room.track({ name: me() }); });
     const retrack = () => room && room.track({ name: me() });
+    // Leave the fire when the tab has been in the background for a minute, come back when it's open again.
+    let away = null;
+    document.addEventListener('visibilitychange', () => {
+      clearTimeout(away);
+      if (document.hidden) away = setTimeout(() => room.untrack(), 60000); else retrack();
+    });
+    addEventListener('pagehide', () => room.untrack());
     nameFields.forEach(i => $(i).addEventListener('change', retrack));
   } else { people = [{ key: token, name: me(), self: true }]; renderHere(); }
 }
