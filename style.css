@@ -368,3 +368,4 @@ footer.tiny button:hover{opacity:1}
   .hero .row .btn{min-height:42px;padding:10px 18px}
 }
 @media(max-width:700px){.hero h1{font-size:clamp(44px,13vw,60px)}}
+.shareopts{display:grid;gap:8px}.shareopts .chip{text-decoration:none;color:inherit}

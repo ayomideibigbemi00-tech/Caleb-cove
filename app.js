@@ -900,14 +900,21 @@ let drawCard = () => {};
   $('csave').onclick = async () => { await drawCard(); const b = await blob(); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = fname(); a.click(); $('cstatus').textContent = 'Saved. You can send the picture from your photos or downloads.'; };
   $('cshare').onclick = async () => {
     await drawCard(); const b = await blob(), file = new File([b], fname(), { type: 'image/png' });
-    const text = `${$('cto').value.trim() ? 'For ' + $('cto').value.trim() + ': ' : ''}a Christmas card from ${$('cfrom').value.trim() || 'me'} 🎄 Come sit by the fire: ${site}`;
+    const to = $('cto').value.trim(), from = $('cfrom').value.trim();
+    const text = `${to ? 'For ' + to + ': ' : ''}a Christmas card from ${from || 'me'} 🎄 Come sit by the fire:`;
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], text }); $('cstatus').textContent = 'Sent!'; return; } catch (e) { if (e.name === 'AbortError') return; }
+      try { await navigator.share({ files: [file], text: text + ' ' + site }); $('cstatus').textContent = 'Shared!'; return; } catch (e) { if (e.name === 'AbortError') return; }
     }
+    // No share sheet here (most computers): save the picture and offer the usual places to send it.
     const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = fname(); a.click();
-    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
-    $('cstatus').textContent = 'The card picture was saved. Attach it in the WhatsApp chat that just opened.';
+    const t = encodeURIComponent(text), u = encodeURIComponent(site), tu = encodeURIComponent(text + ' ' + site);
+    $('sWa').href = 'https://wa.me/?text=' + tu; $('sX').href = 'https://x.com/intent/post?text=' + t + '&url=' + u;
+    $('sFb').href = 'https://www.facebook.com/sharer/sharer.php?u=' + u; $('sTg').href = 'https://t.me/share/url?url=' + u + '&text=' + t;
+    $('sMail').href = 'mailto:?subject=' + encodeURIComponent('A Christmas card for you') + '&body=' + tu;
+    $('shareopts').hidden = false; $('cstatus').textContent = '';
   };
+  $('sCopy').onclick = async () => { try { await navigator.clipboard.writeText(site); $('sCopy').textContent = 'Link copied'; } catch (e) { $('sCopy').textContent = site; } setTimeout(() => { $('sCopy').textContent = 'Copy link'; }, 2500); };
+
 }
 
 /* ---------- host stats ---------- */
@@ -1081,7 +1088,7 @@ $('ldate').textContent = new Date().toLocaleDateString(undefined, { month: 'long
 $('letterLantern').onclick = () => { location.hash = '#/'; setTimeout(() => $('lanternOpen').click(), 300); };
 /* ---------- pick up new versions of the site without a manual refresh ---------- */
 {
-  const BUILD = '13';
+  const BUILD = '14';
   const check = async () => {
     try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const { v } = await r.json();
       if (v && v !== BUILD && !playing && sessionStorage.getItem('cove-reloaded') !== v) { sessionStorage.setItem('cove-reloaded', v); location.reload(); } } catch (e) {}
