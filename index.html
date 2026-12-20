@@ -19,7 +19,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 6c6 12 16 16 16 30a16 16 0 0 1-32 0c0-8 5-12 8-18 2 6 4 8 6 8-2-8 0-14 2-20z' fill='%23ff7a2f'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 </head>
 <body>
@@ -51,7 +51,7 @@
     <div class="lanterns" id="lanterns" aria-hidden="true"></div>
     <div class="seats" id="seats" aria-hidden="true"></div>
     <div class="copy"><div class="wrap">
-      <div class="toprow"><div class="count" id="count"><b>…</b><span>days until Christmas</span></div><div class="here" id="here" hidden><i></i><span id="hereText"></span></div></div>
+      <div class="toprow"><div class="count" id="count"><b>…</b><span>days until Christmas</span></div><div class="here" id="here" hidden><i></i><span id="hereText"></span></div><button type="button" class="here me" id="meBtn"><span aria-hidden="true">✎</span> <span id="meName">Add your name</span></button></div>
       <div class="xmasline">It's Christmas in the Cove <button class="btn small" id="xmasGo">Light it up again</button></div>
       <h1>Caleb's Cove</h1>
       <p>Pull up a log by the fire. Pin what you're grateful for this year, play a round with friends, and let the music play.</p>
@@ -336,6 +336,18 @@
   </div>
 </div>
 
+<!-- Your name -->
+<div class="pop" id="namePop" hidden role="dialog" aria-modal="true" aria-labelledby="nameH">
+  <form class="popcard narrowcard" id="nform">
+    <button type="button" class="ic px" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" fill="none"/></svg></button>
+    <h3 id="nameH">Welcome to the Cove 🔥</h3>
+    <p class="note">What should we call you by the fire? Your name shows on your seat around the fireplace, and on anything you post.</p>
+    <label class="sr" for="nname">Your name</label><input id="nname" maxlength="40" placeholder="Your name" autocomplete="nickname">
+    <div class="row between"><button type="button" class="btn ghost" data-close>Maybe later</button><button class="btn" type="submit">Join the fire</button></div>
+    <span class="note" id="nstatus"></span>
+  </form>
+</div>
+
 <!-- Light a lantern -->
 <div class="pop" id="lanternPop" hidden role="dialog" aria-modal="true" aria-labelledby="lanternH">
   <form class="popcard" id="lform">
@@ -391,9 +403,9 @@
 </aside>
 <audio id="audio" preload="none"></audio>
 
-<script src="config.js?v=11"></script>
+<script src="config.js?v=12"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 <script type="module">
 const canvas=document.getElementById('world');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;

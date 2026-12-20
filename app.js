@@ -1080,12 +1080,29 @@ $('ldate').textContent = new Date().toLocaleDateString(undefined, { month: 'long
 $('letterLantern').onclick = () => { location.hash = '#/'; setTimeout(() => $('lanternOpen').click(), 300); };
 /* ---------- pick up new versions of the site without a manual refresh ---------- */
 {
-  const BUILD = '11';
+  const BUILD = '12';
   const check = async () => {
     try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const { v } = await r.json();
       if (v && v !== BUILD && !playing && sessionStorage.getItem('cove-reloaded') !== v) { sessionStorage.setItem('cove-reloaded', v); location.reload(); } } catch (e) {}
   };
   check(); document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+}
+/* ---------- your name by the fire ---------- */
+{
+  const show = () => { const n = store.get('cove-name', ''); $('meName').textContent = n ? n : 'Add your name'; $('meBtn').setAttribute('aria-label', n ? 'Change your name, currently ' + n : 'Add your name'); };
+  const ask = () => { $('nname').value = store.get('cove-name', ''); $('nstatus').textContent = ''; $('nameH').textContent = store.get('cove-name', '') ? 'Change your name' : 'Welcome to the Cove 🔥'; openPop('namePop'); };
+  $('meBtn').onclick = ask;
+  $('nform').onsubmit = e => {
+    e.preventDefault(); const v = $('nname').value.trim();
+    if (!v) { $('nstatus').textContent = 'Type a name first.'; return; }
+    if (BAD.test(v)) { $('nstatus').textContent = KIND; return; }
+    store.set('cove-name', v); nameFields.forEach(f => { $(f).value = v; });
+    $('gname').dispatchEvent(new Event('change'));   // updates your seat by the fire for everyone
+    closePop($('namePop')); show(); toast('Welcome, ' + v + '! Your seat by the fire is ready.');
+  };
+  nameFields.forEach(f => $(f).addEventListener('change', show));
+  show();
+  if (!store.get('cove-name', '') && !store.get('cove-asked', false)) { store.set('cove-asked', true); setTimeout(() => { if (!store.get('cove-name', '') && document.querySelector('.pop:not([hidden])') === null) ask(); }, 2500); }
 }
 loadSongs();
 route();
