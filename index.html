@@ -19,7 +19,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 6c6 12 16 16 16 30a16 16 0 0 1-32 0c0-8 5-12 8-18 2 6 4 8 6 8-2-8 0-14 2-20z' fill='%23ff7a2f'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 </head>
 <body>
@@ -299,6 +299,22 @@
   </div>
 </section>
 </main>
+<footer class="tiny"><button type="button" id="supportOpen">Support more of my projects like this</button></footer>
+
+<!-- Support -->
+<div class="pop" id="supportPop" hidden role="dialog" aria-modal="true" aria-labelledby="supportH">
+  <div class="popcard narrowcard">
+    <button type="button" class="ic px" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" fill="none"/></svg></button>
+    <h3 id="supportH">Support my projects</h3>
+    <p class="note">If you enjoyed the Cove and want to help me build more things like it, you can send any amount by bank transfer. Thank you!</p>
+    <dl class="acct">
+      <div><dt>Bank</dt><dd>OPay</dd></div>
+      <div><dt>Account number</dt><dd><b id="acctNo">7046900644</b> <button type="button" class="btn small" id="acctCopy">Copy</button></dd></div>
+      <div><dt>Account name</dt><dd>Ayomide Caleb Ibigbemi</dd></div>
+    </dl>
+    <p class="note" id="acctNote">Transfers from any Nigerian bank app work.</p>
+  </div>
+</div>
 
 <!-- Light a lantern -->
 <div class="pop" id="lanternPop" hidden role="dialog" aria-modal="true" aria-labelledby="lanternH">
@@ -355,9 +371,9 @@
 </aside>
 <audio id="audio" preload="none"></audio>
 
-<script src="config.js?v=8"></script>
+<script src="config.js?v=9"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 <script type="module">
 const canvas=document.getElementById('world');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;

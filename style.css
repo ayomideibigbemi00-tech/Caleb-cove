@@ -333,3 +333,16 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .prompt{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:linear-gradient(120deg,rgba(255,122,47,.16),rgba(255,196,107,.08));border:1px solid rgba(255,196,107,.35);border-radius:18px;padding:16px 20px;margin-bottom:16px}
 .prompt small{display:block;color:var(--gold);font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
 .prompt b{font-family:"DM Serif Display",serif;font-weight:400;font-size:clamp(20px,2.4vw,26px)}
+/* support link */
+footer.tiny{position:relative;z-index:3;text-align:center;padding:6px 16px 0}
+body[data-page=home] footer.tiny{position:fixed;left:0;right:0;bottom:calc(var(--dock) + 16px + env(safe-area-inset-bottom));padding:0;pointer-events:none}
+body[data-page=home] footer.tiny button{pointer-events:auto}
+@media(pointer:coarse),(max-width:700px){body[data-page=home] .hint{bottom:calc(var(--dock) + 40px)}}
+footer.tiny button{background:none;border:0;color:var(--soft);opacity:.6;font-size:11px;padding:4px 8px;min-height:24px;text-decoration:underline;text-underline-offset:2px}
+footer.tiny button:hover{opacity:1}
+.narrowcard{width:min(440px,100%)}
+.acct{display:grid;gap:10px;margin:4px 0}
+.acct div{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.acct dt{color:var(--soft);font-size:12px}
+.acct dd{margin:2px 0 0;font-weight:600;display:flex;align-items:center;gap:10px;justify-content:space-between}
+.acct dd b{font-size:22px;letter-spacing:.06em;font-variant-numeric:tabular-nums}

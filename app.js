@@ -88,6 +88,7 @@ function route() {
   const page = PAGES.includes(r) ? r : 'home';
   if (page === current) return;
   current = page;
+  document.body.dataset.page = page;
   PAGES.forEach(p => { $('page-' + p).hidden = p !== page; });
   document.querySelectorAll('[data-r]').forEach(a => a.classList.toggle('on', a.dataset.r === page));
   window.scrollTo(0, 0);
@@ -1050,6 +1051,14 @@ addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelecto
   $('meat').onclick = () => { if (done) { reset(); } else verdict(); };
 }
 
+/* ---------- support ---------- */
+$('supportOpen').onclick = () => openPop('supportPop');
+$('acctCopy').onclick = async () => {
+  const n = $('acctNo').textContent.trim();
+  try { await navigator.clipboard.writeText(n); $('acctCopy').textContent = 'Copied'; }
+  catch (e) { const r = document.createRange(); r.selectNodeContents($('acctNo')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); $('acctCopy').textContent = 'Selected'; }
+  setTimeout(() => { $('acctCopy').textContent = 'Copy'; }, 2000);
+};
 loadSongs();
 route();
 }
