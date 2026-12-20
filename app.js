@@ -1078,6 +1078,15 @@ $('acctCopy').onclick = async () => {
 };
 $('ldate').textContent = new Date().toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 $('letterLantern').onclick = () => { location.hash = '#/'; setTimeout(() => $('lanternOpen').click(), 300); };
+/* ---------- pick up new versions of the site without a manual refresh ---------- */
+{
+  const BUILD = '11';
+  const check = async () => {
+    try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const { v } = await r.json();
+      if (v && v !== BUILD && !playing && sessionStorage.getItem('cove-reloaded') !== v) { sessionStorage.setItem('cove-reloaded', v); location.reload(); } } catch (e) {}
+  };
+  check(); document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+}
 loadSongs();
 route();
 }
