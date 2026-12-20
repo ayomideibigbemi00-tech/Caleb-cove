@@ -1064,7 +1064,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelecto
     const t = toast, score = fireOn ? 5 : Math.max(0, Math.round(100 - Math.abs(t - 0.64) * 260));
     const best = store.get('cove-mallow-best', 0); if (score > best) store.set('cove-mallow-best', score);
     const msg = fireOn ? 'Charcoal. Crunchy, at least.' : t < 0.25 ? 'Barely warm. Basically raw!' : t < 0.5 ? 'Lightly toasted. Not bad.' : t <= 0.75 ? 'Golden brown. Perfection.' : 'A bit burnt, but still gooey inside.';
-    $('mtext').textContent = `${msg} ${score} points${score > best ? ', a new best!' : best ? ' (best ' + best + ')' : ''}.`;
+    $('mtext').textContent = `${msg} ${score} points${score > best ? '. A new best!' : best ? ' (best ' + best + ').' : '.'}`;
     $('meat').textContent = 'Roast another';
   };
   $('mallowOpen').onclick = () => { reset(); openPop('mallowPop'); running = true; last = performance.now(); requestAnimationFrame(loop); };
@@ -1088,7 +1088,7 @@ $('ldate').textContent = new Date().toLocaleDateString(undefined, { month: 'long
 $('letterLantern').onclick = () => { location.hash = '#/'; setTimeout(() => $('lanternOpen').click(), 300); };
 /* ---------- pick up new versions of the site without a manual refresh ---------- */
 {
-  const BUILD = '15';
+  const BUILD = '16';
   const check = async () => {
     try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const { v } = await r.json();
       if (v && v !== BUILD && !playing && sessionStorage.getItem('cove-reloaded') !== v) { sessionStorage.setItem('cove-reloaded', v); location.reload(); } } catch (e) {}
