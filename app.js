@@ -29,7 +29,7 @@ async function onReact(b, rows, render) {
     row.reactions = Object.assign({}, row.reactions); row.reactions[k] = Math.max(0, (row.reactions[k] || 0) + delta); render(); }
   catch (err) { b.disabled = false; }
 }
-const nameFields = ['gname', 'mname', 'sname', 'vname', 'wname', 'cfrom'];
+const nameFields = ['gname', 'mname', 'sname', 'vname', 'wname', 'cfrom', 'lname'];
 const savedName = store.get('cove-name', '');
 nameFields.forEach(i => { $(i).value = savedName; $(i).addEventListener('change', () => { const v = $(i).value.trim(); store.set('cove-name', v); nameFields.forEach(j => { if (j !== i) $(j).value = v; }); }); });
 
@@ -47,7 +47,7 @@ const db = {
   async list(t, cols, order) {
     if (DEMO) return order === 'score' ? local.list(t).sort((a, b) => b.score - a.score) : local.list(t);
     let { data, error } = await sb.from(t).select(cols).order(order, { ascending: false }).limit(300);
-    if (error && /,(reactions|game)/.test(cols)) ({ data, error } = await sb.from(t).select(cols.replace(/,(reactions|game)/g, '')).order(order, { ascending: false }).limit(300));
+    if (error && /,(reactions|game|votes)/.test(cols)) ({ data, error } = await sb.from(t).select(cols.replace(/,(reactions|game|votes)/g, '')).order(order, { ascending: false }).limit(300));
     if (error) throw error; return data;
   },
   async add(t, row) {
@@ -62,7 +62,7 @@ const db = {
   async remove(t, id) {
     if (DEMO) return local.del(t, id);
     if (adminKey && !mine.has(id)) { const { data, error } = await sb.rpc('admin_remove', { kind: t, p: id, k: adminKey }); if (error || !data) throw error || new Error('denied'); return; }
-    const fn = { posts: 'remove_post', songs: 'remove_song', memories: 'remove_memory', visits: 'remove_visit', wishes: 'remove_wish' }[t];
+    const fn = { posts: 'remove_post', songs: 'remove_song', memories: 'remove_memory', visits: 'remove_visit', wishes: 'remove_wish', lanterns: 'remove_lantern' }[t];
     const { error } = await sb.rpc(fn, { p: id, token }); if (error) throw error;
   },
   async react(t, id, emoji, delta) {
@@ -307,7 +307,7 @@ window.onYouTubeIframeAPIReady = () => {
     width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0, modestbranding: 1 },
     events: {
       onReady: () => { ytReady = true; ytPlayer.setVolume(+$('dVol').value); if (pendingYt) { ytPlayer.loadVideoById(pendingYt); pendingYt = null; } },
-      onStateChange: e => { if (e.data === YT.PlayerState.ENDED) next(); else if (e.data === YT.PlayerState.PLAYING) setPlaying(true); else if (e.data === YT.PlayerState.PAUSED) setPlaying(false); },
+      onStateChange: e => { if (e.data === YT.PlayerState.ENDED) ended(); else if (e.data === YT.PlayerState.PLAYING) setPlaying(true); else if (e.data === YT.PlayerState.PAUSED) setPlaying(false); },
       onError: () => { $('dSub').textContent = 'That video can\'t play here, skipping…'; setTimeout(next, 900); }
     }
   });
@@ -319,9 +319,16 @@ function setPlaying(v) {
   document.querySelectorAll('.hit').forEach(b => { const on = b.dataset.list === queue.name && +b.dataset.i === qi; b.classList.toggle('on', on); b.querySelector('.pl').innerHTML = '<svg viewBox="0 0 24 24">' + (on && v ? PAUSE : PLAY) + '</svg>'; });
 }
 HITS.name = 'hits'; CAROLS.name = 'carols';
+const played = new Set();
+function setCover(s) {
+  const c = $('dCover');
+  if (s.yt) { c.style.backgroundImage = `url(https://i.ytimg.com/vi/${s.yt}/hqdefault.jpg)`; c.textContent = ''; c.className = 'cover'; }
+  else { c.style.backgroundImage = ''; c.textContent = (s.t || '♪')[0]; c.className = 'cover carol'; }
+  c.hidden = false;
+}
 function playAt(list, i) {
   queue = list; qi = (i + list.length) % list.length; const s = list[qi];
-  $('dTitle').textContent = s.t; $('dSub').textContent = s.a;
+  $('dTitle').textContent = s.t; $('dSub').textContent = s.a; setCover(s); if (s.yt) played.add(s.yt);
   if (s.yt) {
     audio.pause(); $('vidWrap').style.visibility = 'visible';
     if (ytReady) ytPlayer.loadVideoById(s.yt); else pendingYt = s.yt;
@@ -339,9 +346,17 @@ function toggle() {
   if (s.yt) { if (!ytReady) return; playing ? ytPlayer.pauseVideo() : ytPlayer.playVideo(); }
   else { playing ? audio.pause() : audio.play().catch(() => {}); }
 }
+let resumeAt = null;
+// When a song finishes on its own, the playlist's top-voted song that hasn't played yet goes next, then the queue carries on.
+function ended() {
+  if (resumeAt && queue === extraSongs) { const r = resumeAt; resumeAt = null; return playAt(r.list, r.i + 1); }
+  const k = extraSongs.findIndex(x => x.votes > 0 && !played.has(x.yt));
+  if (k >= 0 && queue !== extraSongs) { resumeAt = { list: queue, i: qi }; return playAt(extraSongs, k); }
+  next();
+}
 function next() { if (qi < 0) return playAt(HITS, 0); playAt(queue, qi + 1); }
 function prev() { if (qi < 0) return playAt(HITS, 0); const t = cur().yt ? (ytReady ? ytPlayer.getCurrentTime() : 0) : audio.currentTime; if (t > 4) { cur().yt ? ytPlayer.seekTo(0, true) : (audio.currentTime = 0); } else playAt(queue, qi - 1); }
-audio.onplay = () => setPlaying(true); audio.onpause = () => { if (!cur()?.yt) setPlaying(false); }; audio.onended = next;
+audio.onplay = () => setPlaying(true); audio.onpause = () => { if (!cur()?.yt) setPlaying(false); }; audio.onended = ended;
 $('dPlay').onclick = toggle; $('dNext').onclick = next; $('dPrev').onclick = prev;
 $('heroPlay').onclick = () => { if (qi < 0) playAt(HITS, 0); else if (!playing) toggle(); };
 $('playAll').onclick = () => playAt(HITS, 0);
@@ -384,21 +399,28 @@ $('fire').onchange = () => {
 let songs = [];
 const ytId = u => { const m = String(u || '').match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/); return m ? m[1] : null; };
 if (DEMO) $('pstatus').textContent = demoNote;
+const voted = new Set(store.get('cove-voted', []));
 async function loadSongs() {
-  try { songs = await db.list('songs', 'id,name,title,artist,link,created_at', 'created_at'); renderSongs(); }
+  try { songs = await db.list('songs', 'id,name,title,artist,link,created_at,votes', 'created_at'); songs.sort((a, b) => (b.votes || 0) - (a.votes || 0)); renderSongs(); }
   catch (e) { if (!songs.length) $('plist').innerHTML = '<li><div>Couldn\'t reach the playlist right now.</div></li>'; }
 }
 function renderSongs() {
-  extraSongs = songs.filter(s => ytId(s.link)).map(s => ({ t: s.title, a: s.artist || s.name, yt: ytId(s.link) })); extraSongs.name = 'extra';
+  extraSongs = songs.filter(s => ytId(s.link)).map(s => ({ t: s.title, a: s.artist || s.name, yt: ytId(s.link), votes: s.votes || 0 })); extraSongs.name = 'extra';
   if (!songs.length) { $('plist').innerHTML = '<li><div>No songs yet. What\'s the one you play every December?</div></li>'; return; }
   let k = 0;
   $('plist').innerHTML = songs.map(s => {
     const id = ytId(s.link), link = /^https:\/\//i.test(s.link || '') ? s.link : '';
     const btn = id ? `<button class="btn ghost" data-xi="${k++}">Play</button>` : link ? `<a href="${esc(link)}" target="_blank" rel="noopener">Listen</a>` : '';
-    return `<li><div><b>${esc(s.title)}</b><small>${esc(s.artist || '')}${s.artist ? ' · ' : ''}added by ${esc(s.name)}</small></div>${btn}${canDel(s.id) ? `<button class="del" data-pd="${esc(s.id)}">Remove</button>` : ''}</li>`;
+    const on = voted.has(s.id);
+    return `<li><button class="vote" data-vote="${esc(s.id)}" aria-pressed="${on}" aria-label="Vote for ${esc(s.title)}${s.votes ? ', ' + s.votes + ' votes' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5l7 9H5z"/></svg><b>${s.votes || 0}</b></button><div><b>${esc(s.title)}</b><small>${esc(s.artist || '')}${s.artist ? ' · ' : ''}added by ${esc(s.name)}</small></div>${btn}${canDel(s.id) ? `<button class="del" data-pd="${esc(s.id)}">Remove</button>` : ''}</li>`;
   }).join('');
 }
 $('plist').onclick = async e => {
+  const v = e.target.closest('[data-vote]');
+  if (v) { const id = v.dataset.vote, s = songs.find(x => x.id === id); if (!s) return; const delta = voted.has(id) ? -1 : 1; v.disabled = true;
+    try { if (DEMO) local.patch('songs', id, r => { r.votes = Math.max(0, (r.votes || 0) + delta); }); else { const { error } = await sb.rpc('vote_song', { p: id, delta }); if (error) throw error; }
+      delta > 0 ? voted.add(id) : voted.delete(id); store.set('cove-voted', [...voted]); s.votes = Math.max(0, (s.votes || 0) + delta); songs.sort((a, b) => (b.votes || 0) - (a.votes || 0)); renderSongs(); } catch (err) { v.disabled = false; }
+    return; }
   const p = e.target.closest('[data-xi]'); if (p) return playAt(extraSongs, +p.dataset.xi);
   const d = e.target.closest('[data-pd]'); if (!d) return;
   if (!d.dataset.sure) { d.dataset.sure = 1; d.textContent = 'Sure?'; return; }
@@ -630,7 +652,7 @@ if (sb) { const today = new Date().toISOString().slice(0, 10); if (store.get('co
 {
   let people = [], room = null;
   const me = () => (store.get('cove-name', '') || '').trim();
-  const initials = n => (n || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+  const initials = n => (n || '★').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
   const hue = s => Math.round(hashNum(s) * 360);
   const renderHere = () => {
     const n = people.length;
@@ -882,5 +904,152 @@ async function loadStats() {
   } catch (e) { $('atiles').innerHTML = '<div class="note">Stats need the latest Supabase upgrade.</div>'; }
 }
 
+/* ---------- daily gratitude prompt ---------- */
+{
+  const PROMPTS = [
+    ['Who made you laugh the hardest this year?', 'people'], ['What\'s something you can do now that you couldn\'t a year ago?', 'growth'],
+    ['Which moment from this year would you replay if you could?', 'moments'], ['What small thing made your day better this year?', 'little'],
+    ['Who showed up for you when it mattered?', 'people'], ['What fear did you face this year?', 'growth'], ['What was the best meal you had this year?', 'little'],
+    ['Where were you happiest this year?', 'moments'], ['Who taught you something important this year?', 'people'], ['What habit are you proud of building?', 'growth'],
+    ['What song carried you through this year?', 'little'], ['What\'s a win you never told anyone about?', 'moments'], ['Who deserves a thank-you they haven\'t heard yet?', 'people'],
+    ['What did you let go of this year?', 'growth'], ['What made you feel at home this year?', 'little'], ['What\'s a surprise that turned out well?', 'moments'],
+    ['Which friend do you want to celebrate right now?', 'people'], ['What did a hard day teach you?', 'growth'], ['What\'s a simple pleasure you rediscovered?', 'little'],
+    ['What was the most peaceful moment of your year?', 'moments'], ['Who made this year lighter for you?', 'people'], ['How are you kinder to yourself now?', 'growth'],
+    ['What made you smile this morning?', 'little'], ['What adventure are you glad you said yes to?', 'moments'], ['Which family member are you grateful for and why?', 'people'],
+    ['What risk paid off this year?', 'growth'], ['What\'s a cosy thing you\'re thankful for?', 'little'], ['What moment made you proud of someone else?', 'moments'],
+    ['Who believed in you this year?', 'people'], ['What are you better at saying no to?', 'growth'], ['What\'s the best gift you got this year, big or small?', 'little']
+  ];
+  const now = new Date(), doy = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 864e5);
+  const [q, c] = PROMPTS[doy % PROMPTS.length];
+  $('promptText').textContent = q;
+  $('promptUse').onclick = () => {
+    const b = $('gcats').querySelector(`[data-c="${c}"]`); if (b) b.click();
+    const t = $('gtext'); if (!t.value.trim()) t.value = q.replace(/\?$/, '') + ': ';
+    t.focus(); t.setSelectionRange(t.value.length, t.value.length);
+  };
+}
+
+/* ---------- pop-up panels ---------- */
+const openPop = id => { const p = $(id); p.hidden = false; document.body.classList.add('popped'); const f = p.querySelector('input,button:not([data-close])'); if (f) f.focus(); };
+const closePop = p => { p.hidden = true; if (!document.querySelector('.pop:not([hidden])')) document.body.classList.remove('popped'); };
+document.querySelectorAll('.pop').forEach(p => { p.addEventListener('click', e => { if (e.target === p || e.target.closest('[data-close]')) closePop(p); }); });
+addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.pop:not([hidden])').forEach(closePop); });
+
+/* ---------- lanterns ---------- */
+{
+  const LC = { amber: ['#ffcf73', '#ff8a2a'], rose: ['#ffc2cf', '#ff5f7e'], mint: ['#c9ffe4', '#3fd08f'], sky: ['#d6e8ff', '#5d9cff'] };
+  let lcolor = 'amber', lanterns = [], shown = new Set();
+  const layer = $('lanterns');
+  $('lname').value = savedName;
+  $('lcolor').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; lcolor = b.dataset.c; $('lcolor').querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === b)); };
+  $('lanternOpen').onclick = () => { $('lname').value = store.get('cove-name', '') || $('lname').value; $('lstatus').textContent = ''; openPop('lanternPop'); };
+  const firePt = () => { const sc = window.coveScene; return sc && sc.project ? sc.project(0, 1.6, 0) : { x: layer.clientWidth * 0.7, y: layer.clientHeight * 0.5 }; };
+  // A lantern rises from the fire, drifts and fades high in the sky, then floats up again from somewhere new.
+  const add = (l, fresh) => {
+    if (shown.has(l.id)) return; shown.add(l.id);
+    const el = document.createElement('div'), [a, b] = LC[l.color] || LC.amber;
+    el.className = 'lan'; el.style.setProperty('--a', a); el.style.setProperty('--b', b);
+    el.innerHTML = `<i></i><span>${esc(l.name)}${l.wish ? `<em>${esc(l.wish)}</em>` : ''}</span>`;
+    layer.appendChild(el);
+    const W = () => layer.clientWidth, H = () => layer.clientHeight;
+    const r = k => hashNum(l.id + k);
+    let t0 = performance.now() - (fresh ? 0 : r('t') * 60000), dur = 50000 + r('d') * 30000, sx = r('x'), sway = 20 + r('s') * 40, ph = r('p') * 6;
+    let start = fresh ? firePt() : null;
+    const step = now => {
+      if (!el.isConnected) return;
+      requestAnimationFrame(step);
+      if (current !== 'home' || document.hidden) return;
+      let k = ((now - t0) % dur) / dur, lap = Math.floor((now - t0) / dur);
+      if (lap > 0) start = null;
+      const w = W(), h = H(), x0 = start ? start.x : w * (0.08 + sx * 0.84), y0 = start ? start.y : h * 0.95;
+      const tx = start ? x0 + (sx - 0.5) * w * 0.4 : x0;
+      const x = x0 + (tx - x0) * k + Math.sin(now / 3000 + ph) * sway, y = y0 - (y0 + 80) * Math.pow(k, 0.85);
+      const sc = 1 - k * 0.55, op = Math.min(1, k * 8) * (k > 0.8 ? (1 - k) / 0.2 : 1);
+      el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${sc.toFixed(3)})`; el.style.opacity = op.toFixed(3);
+    };
+    requestAnimationFrame(step);
+    while (layer.children.length > 36) { layer.firstChild.remove(); }
+  };
+  const load = async () => {
+    try { lanterns = await db.list('lanterns', 'id,name,wish,color,created_at', 'created_at'); lanterns.slice(0, 36).reverse().forEach(l => add(l, false)); } catch (e) {}
+  };
+  load();
+  if (sb && sb.channel) sb.channel('cove-lanterns').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'lanterns' }, p => add(p.new, true)).subscribe();
+  $('lform').onsubmit = async e => {
+    e.preventDefault();
+    const name = $('lname').value.trim(), wish = $('lwish').value.trim();
+    if (!name) { $('lstatus').textContent = 'Add your name first.'; $('lname').focus(); return; }
+    store.set('cove-name', name); nameFields.forEach(f => { $(f).value = name; });
+    $('lsend').disabled = true; $('lstatus').textContent = 'Lighting…';
+    try {
+      const row = await db.add('lanterns', { name, wish, color: lcolor, owner_token: token }); mine.add(row.id); saveMine();
+      add({ id: row.id, name, wish, color: lcolor }, true);
+      $('lwish').value = ''; closePop($('lanternPop'));
+      if (location.hash.replace(/^#\/?/, '') !== '') location.hash = '#/';
+    } catch (err) { $('lstatus').textContent = 'The lantern didn\'t take. Try again in a moment.'; }
+    $('lsend').disabled = false;
+  };
+}
+
+/* ---------- roast a marshmallow ---------- */
+{
+  const cv = $('mcv'), x = cv.getContext('2d'), W = cv.width, H = cv.height;
+  let toast = 0, side = 0, holding = false, fireOn = false, done = false, pos = 0, last = 0, running = false, flame = 0;
+  const reset = () => { toast = 0; side = 0; holding = false; fireOn = false; done = false; pos = 0; flame = 0; $('mtext').textContent = 'Golden brown is perfect.'; $('meat').textContent = 'Eat it'; };
+  const col = t => { // white → golden → brown → black
+    const stops = [[0, [250, 246, 238]], [0.45, [242, 205, 128]], [0.65, [214, 150, 66]], [0.82, [140, 82, 36]], [1, [36, 24, 18]]];
+    for (let i = 1; i < stops.length; i++) if (t <= stops[i][0]) { const [a, ca] = stops[i - 1], [b, cb] = stops[i], k = (t - a) / (b - a); return `rgb(${ca.map((v, j) => Math.round(v + (cb[j] - v) * k)).join(',')})`; }
+    return 'rgb(36,24,18)';
+  };
+  const draw = now => {
+    const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0a1220'); g.addColorStop(1, '#1d1420'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    // fire
+    const fx = W * 0.5, fy = H - 20;
+    const rg = x.createRadialGradient(fx, fy - 40, 10, fx, fy - 40, 220); rg.addColorStop(0, 'rgba(255,140,50,.45)'); rg.addColorStop(1, 'rgba(255,90,20,0)'); x.fillStyle = rg; x.fillRect(0, 0, W, H);
+    for (let i = 0; i < 7; i++) { const t = now / 180 + i * 1.7, h = 110 + Math.sin(t) * 22 + i % 3 * 18, w = 30 + (i % 3) * 8, ox = (i - 3) * 22 + Math.sin(t * 1.3) * 6;
+      const fg = x.createLinearGradient(0, fy, 0, fy - h); fg.addColorStop(0, 'rgba(255,220,120,.95)'); fg.addColorStop(0.4, 'rgba(255,130,40,.8)'); fg.addColorStop(1, 'rgba(255,60,10,0)');
+      x.fillStyle = fg; x.beginPath(); x.moveTo(fx + ox - w, fy); x.quadraticCurveTo(fx + ox - w * 0.6, fy - h * 0.6, fx + ox + Math.sin(t) * 8, fy - h); x.quadraticCurveTo(fx + ox + w * 0.6, fy - h * 0.6, fx + ox + w, fy); x.fill(); }
+    x.fillStyle = '#2a1a12'; x.fillRect(fx - 120, fy - 6, 240, 14);
+    // stick + marshmallow
+    const my = 120 + pos * 110, mx = W * 0.5;
+    x.strokeStyle = '#8a5a32'; x.lineWidth = 7; x.lineCap = 'round'; x.beginPath(); x.moveTo(W + 10, my - 90); x.lineTo(mx + 20, my); x.stroke();
+    const tTop = Math.min(1, toast * (1 + side * 0.08)), tBot = Math.min(1, toast * (1.2 - side * 0.08));
+    const mg = x.createLinearGradient(0, my - 34, 0, my + 34); mg.addColorStop(0, col(tTop)); mg.addColorStop(1, col(tBot));
+    x.fillStyle = mg; x.beginPath(); x.roundRect(mx - 34, my - 34, 68, 68, 18); x.fill();
+    x.fillStyle = 'rgba(255,255,255,.25)'; x.beginPath(); x.ellipse(mx - 12, my - 18, 12, 6, -0.4, 0, 6.283); x.fill();
+    if (fireOn) { flame = Math.min(1, flame + 0.05); for (let i = 0; i < 4; i++) { const t = now / 120 + i; const h = 50 + Math.sin(t) * 12; x.fillStyle = `rgba(255,${120 + i * 30},40,${0.7 * flame})`; x.beginPath(); x.ellipse(mx + (i - 1.5) * 14, my - 40 - h / 3, 10, h / 2, 0, 0, 6.283); x.fill(); } }
+    // meter
+    x.fillStyle = 'rgba(255,255,255,.12)'; x.fillRect(24, 24, 18, H - 48);
+    const zoneT = 24 + (H - 48) * (1 - 0.72), zoneB = 24 + (H - 48) * (1 - 0.56); x.fillStyle = 'rgba(255,196,107,.35)'; x.fillRect(24, zoneT, 18, zoneB - zoneT);
+    x.fillStyle = col(toast); const mh = (H - 48) * Math.min(1, toast); x.fillRect(24, H - 24 - mh, 18, mh);
+  };
+  const loop = now => {
+    if (!running) return; requestAnimationFrame(loop);
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    pos += ((holding && !done ? 1 : 0) - pos) * Math.min(1, dt * 6);
+    if (!done) { toast += dt * (0.02 + pos * pos * 0.28); side = Math.sin(now / 900);
+      if (toast > 0.93 && pos > 0.6) fireOn = true;
+      if (fireOn) toast = Math.min(1, toast + dt * 0.5);
+      if (fireOn && !done) $('mtext').textContent = 'It\'s on fire! Let go and blow it out, or eat it anyway.'; }
+    draw(now);
+  };
+  const verdict = () => {
+    done = true; holding = false;
+    const t = toast, score = fireOn ? 5 : Math.max(0, Math.round(100 - Math.abs(t - 0.64) * 260));
+    const best = store.get('cove-mallow-best', 0); if (score > best) store.set('cove-mallow-best', score);
+    const msg = fireOn ? 'Charcoal. Crunchy, at least.' : t < 0.25 ? 'Barely warm. Basically raw!' : t < 0.5 ? 'Lightly toasted. Not bad.' : t <= 0.75 ? 'Golden brown. Perfection.' : 'A bit burnt, but still gooey inside.';
+    $('mtext').textContent = `${msg} ${score} points${score > best ? ', a new best!' : best ? ' (best ' + best + ')' : ''}.`;
+    $('meat').textContent = 'Roast another';
+  };
+  $('mallowOpen').onclick = () => { reset(); openPop('mallowPop'); running = true; last = performance.now(); requestAnimationFrame(loop); };
+  $('mallowPop').addEventListener('click', e => { if (e.target === $('mallowPop') || e.target.closest('[data-close]')) running = false; });
+  const down = e => { if (e) e.preventDefault(); if (!done) holding = true; }, up = () => { holding = false; if (fireOn && !done) { fireOn = false; flame = 0; $('mtext').textContent = 'Phew, blown out. It\'s pretty dark now.'; toast = Math.max(toast, 0.9); } };
+  [$('mhold'), cv].forEach(el => { el.addEventListener('pointerdown', down); el.addEventListener('pointerup', up); el.addEventListener('pointerleave', up); el.addEventListener('pointercancel', up); });
+  addEventListener('keydown', e => { if ($('mallowPop').hidden) return; if (e.code === 'Space' && !e.repeat) { down(e); } });
+  addEventListener('keyup', e => { if ($('mallowPop').hidden) return; if (e.code === 'Space') up(); });
+  $('meat').onclick = () => { if (done) { reset(); } else verdict(); };
+}
+
+loadSongs();
 route();
 }

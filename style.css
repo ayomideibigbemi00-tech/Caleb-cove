@@ -295,3 +295,41 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .bar i{display:block;background:var(--ember);border-radius:4px 4px 0 0;min-height:2px}
 .bar b{order:-1;text-align:center;font-size:11px;color:var(--soft);font-weight:600}
 .bar span{position:absolute;bottom:-20px;left:0;right:0;text-align:center;font-size:11px;color:var(--soft)}
+/* keep the title clear of the scene */
+.hero .copy::before{content:"";position:absolute;left:-10%;bottom:0;width:min(980px,90%);height:95%;background:radial-gradient(ellipse 60% 55% at 30% 62%,rgba(6,10,20,.62),rgba(6,10,20,.35) 45%,rgba(6,10,20,0) 75%);pointer-events:none;z-index:-1}
+.hero .copy{z-index:2}
+.hero h1{text-shadow:0 2px 6px rgba(0,0,0,.45),0 6px 46px rgba(0,0,0,.65)}
+.hero .copy p{text-shadow:0 1px 12px rgba(0,0,0,.8)}
+/* song cover in the music bar */
+.dock .cover{position:absolute;inset:0;background:#111 center/cover no-repeat;display:grid;place-items:center;font:400 28px "DM Serif Display",serif;color:#fff;pointer-events:none}
+.dock .cover.carol{background:linear-gradient(145deg,#ff7a2f,#3a1c10)}
+.dock.big .cover{display:none}
+/* playlist votes */
+.plist li{align-items:center}
+.vote{flex:none;display:grid;justify-items:center;gap:0;width:46px;min-height:52px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--soft);padding:4px 0}
+.vote svg{width:18px;height:18px;fill:currentColor}.vote b{font-size:14px;color:var(--ink)}
+.vote[aria-pressed=true]{border-color:var(--ember);color:var(--ember);background:rgba(255,122,47,.12)}
+/* fire actions */
+.fireacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.fireacts .chip{background:rgba(10,18,32,.5);backdrop-filter:blur(8px);border-color:rgba(255,255,255,.2)}
+/* lanterns */
+.lanterns{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+.lan{position:absolute;left:0;top:0;width:0;height:0;opacity:0;will-change:transform,opacity}
+.lan i{position:absolute;left:-13px;top:-36px;width:26px;height:34px;border-radius:9px 9px 6px 6px/14px 14px 6px 6px;background:radial-gradient(ellipse at 50% 75%,#fff6d8 0,var(--a) 35%,var(--b) 100%);box-shadow:0 0 18px 6px color-mix(in srgb,var(--b) 55%,transparent),0 0 60px 18px color-mix(in srgb,var(--b) 25%,transparent);animation:lanflk 1.8s ease-in-out infinite}
+.lan i::after{content:"";position:absolute;left:8px;right:8px;bottom:-3px;height:3px;border-radius:2px;background:#5a3a22}
+.lan span{position:absolute;left:0;top:4px;transform:translateX(-50%);white-space:nowrap;font:600 11px Inter,sans-serif;color:#fff;text-shadow:0 1px 6px #000;text-align:center;opacity:.85}
+.lan em{display:block;font:500 13px Caveat,cursive;font-style:normal;opacity:.9}
+@keyframes lanflk{50%{filter:brightness(1.18)}}
+/* pop-up panels */
+.pop{position:fixed;inset:0;z-index:40;background:rgba(3,6,12,.55);backdrop-filter:blur(4px);display:grid;place-items:center;padding:16px}
+.popcard{position:relative;width:min(600px,100%);max-height:calc(100svh - 32px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:24px;display:grid;gap:12px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.popcard h3{font-size:30px;margin:0}
+.popcard .px{position:absolute;top:12px;right:12px}
+.popcard .px svg{fill:none}
+.chip.lc i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px;box-shadow:0 0 8px currentColor}
+#mcv{width:100%;height:auto;border-radius:14px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+#mhold{user-select:none;-webkit-user-select:none;touch-action:none}
+/* daily prompt */
+.prompt{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:linear-gradient(120deg,rgba(255,122,47,.16),rgba(255,196,107,.08));border:1px solid rgba(255,196,107,.35);border-radius:18px;padding:16px 20px;margin-bottom:16px}
+.prompt small{display:block;color:var(--gold);font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
+.prompt b{font-family:"DM Serif Display",serif;font-weight:400;font-size:clamp(20px,2.4vw,26px)}

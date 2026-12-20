@@ -19,7 +19,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 6c6 12 16 16 16 30a16 16 0 0 1-32 0c0-8 5-12 8-18 2 6 4 8 6 8-2-8 0-14 2-20z' fill='%23ff7a2f'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 </head>
 <body>
@@ -47,6 +47,7 @@
     <canvas id="world" aria-label="A 3D bonfire burning in the snow in a pine forest at night"></canvas>
     <div class="shade"></div>
     <canvas id="fw" aria-hidden="true"></canvas>
+    <div class="lanterns" id="lanterns" aria-hidden="true"></div>
     <div class="seats" id="seats" aria-hidden="true"></div>
     <div class="copy"><div class="wrap">
       <div class="toprow"><div class="count" id="count"><b>…</b><span>days until Christmas</span></div><div class="here" id="here" hidden><i></i><span id="hereText"></span></div></div>
@@ -56,6 +57,10 @@
       <div class="row">
         <a class="btn" href="#/wall">Pin a note</a>
         <button class="btn ghost" id="heroPlay">Play Christmas music</button>
+      </div>
+      <div class="fireacts">
+        <button type="button" class="chip" id="lanternOpen"><span aria-hidden="true">🏮</span> Light a lantern</button>
+        <button type="button" class="chip" id="mallowOpen"><span aria-hidden="true">🔥</span> Roast a marshmallow</button>
       </div>
     </div></div>
     <div class="hint" aria-hidden="true"><span class="h-fine">Drag the scene to look around</span><span class="h-touch">Swipe sideways to look around</span></div>
@@ -70,6 +75,7 @@
       <p class="lede">The people who showed up, the ways you grew, the moments that stuck, the little things. Pin a note to the board and give someone else's a heart.</p></div>
       <div class="stat"><b id="ncount">0</b><span>notes pinned</span></div>
     </div>
+    <div class="prompt" id="prompt"><div><small>Today's prompt</small><b id="promptText"></b></div><button type="button" class="btn small" id="promptUse">Answer it</button></div>
     <form class="compose" id="gform">
       <div class="crow">
         <label class="sr" for="gname">Your name</label><input id="gname" maxlength="40" placeholder="Your name" autocomplete="nickname">
@@ -280,7 +286,7 @@
     <div class="share">
       <div>
         <h3 class="h3big">The Cove playlist</h3>
-        <p class="lede">Add the song that makes it feel like Christmas to you. Paste a YouTube link and everyone can play it here.</p>
+        <p class="lede">Add the song that makes it feel like Christmas to you, and vote for the ones you love. Paste a YouTube link and everyone can play it here. The top-voted songs play next whenever a song ends.</p>
         <form class="pform" id="pform">
           <label class="sr" for="ptitle">Song</label><input id="ptitle" maxlength="80" placeholder="Song">
           <label class="sr" for="partist">Artist</label><input id="partist" maxlength="80" placeholder="Artist">
@@ -294,6 +300,36 @@
 </section>
 </main>
 
+<!-- Light a lantern -->
+<div class="pop" id="lanternPop" hidden role="dialog" aria-modal="true" aria-labelledby="lanternH">
+  <form class="popcard" id="lform">
+    <button type="button" class="ic px" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" fill="none"/></svg></button>
+    <h3 id="lanternH">Light a lantern</h3>
+    <p class="note">Write your name and a little wish. Your lantern floats up into the sky over the fire, and everyone in the Cove can see it.</p>
+    <label class="sr" for="lname">Your name</label><input id="lname" maxlength="40" placeholder="Your name" autocomplete="nickname">
+    <label class="sr" for="lwish">Wish</label><input id="lwish" maxlength="80" placeholder="A little wish (optional)">
+    <div class="chips" id="lcolor" role="group" aria-label="Lantern colour">
+      <button type="button" class="chip lc" data-c="amber" aria-pressed="true"><i style="background:#ffb347"></i>Amber</button>
+      <button type="button" class="chip lc" data-c="rose" aria-pressed="false"><i style="background:#ff8fa3"></i>Rose</button>
+      <button type="button" class="chip lc" data-c="mint" aria-pressed="false"><i style="background:#8ff0c0"></i>Mint</button>
+      <button type="button" class="chip lc" data-c="sky" aria-pressed="false"><i style="background:#9cc8ff"></i>Sky</button>
+    </div>
+    <div class="row between"><span class="note" id="lstatus"></span><button class="btn" id="lsend" type="submit">Release it</button></div>
+  </form>
+</div>
+
+<!-- Roast a marshmallow -->
+<div class="pop" id="mallowPop" hidden role="dialog" aria-modal="true" aria-labelledby="mallowH">
+  <div class="popcard">
+    <button type="button" class="ic px" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" fill="none"/></svg></button>
+    <h3 id="mallowH">Roast a marshmallow</h3>
+    <p class="note">Press and hold to hold it over the flames, and let go to pull it back. Aim for golden brown. Too long and it catches fire!</p>
+    <canvas id="mcv" width="560" height="380" aria-label="Marshmallow roasting game. Hold the button or the space bar to roast."></canvas>
+    <div class="row between"><span class="note" id="mtext">Golden brown is perfect.</span>
+      <div class="row"><button class="btn ghost" id="mhold" type="button">Hold to roast</button><button class="btn" id="meat" type="button">Eat it</button></div></div>
+  </div>
+</div>
+
 <!-- Year in review slideshow -->
 <div class="show" id="show" hidden role="dialog" aria-modal="true" aria-label="Year in review">
   <div class="stage" id="showStage"></div>
@@ -305,7 +341,7 @@
 
 <!-- Music dock: lives outside the pages so it never stops when you switch -->
 <aside class="dock" id="dock" aria-label="Music player">
-  <div class="vid" id="vidWrap"><div id="yt"></div></div>
+  <div class="vid" id="vidWrap"><div id="yt"></div><div class="cover" id="dCover" hidden></div></div>
   <div class="info"><small id="dSub">Christmas music</small><b id="dTitle">Nothing playing</b></div>
   <div class="ctl">
     <button class="ic" id="dPrev" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
@@ -319,9 +355,9 @@
 </aside>
 <audio id="audio" preload="none"></audio>
 
-<script src="config.js?v=7"></script>
+<script src="config.js?v=8"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 <script type="module">
 const canvas=document.getElementById('world');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;

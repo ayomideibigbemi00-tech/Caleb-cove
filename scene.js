@@ -29,6 +29,81 @@ function noiseTex(size, fn, repeat) {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); return t;
 }
 
+
+// ---------- procedural textures (tileable noise, bark, stone, ember bed) ----------
+function hash2(x, y, sd) { let h = (x * 374761393 + y * 668265263 + sd * 982451653) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
+function vnoise(x, y, px, py, sd) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const w = (a, p) => ((a % p) + p) % p;
+  const a = hash2(w(xi, px), w(yi, py), sd), b = hash2(w(xi + 1, px), w(yi, py), sd), c = hash2(w(xi, px), w(yi + 1, py), sd), d = hash2(w(xi + 1, px), w(yi + 1, py), sd);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function fbm2(x, y, px, py, sd, oct = 5) { let t = 0, amp = 0.5, f = 1, n = 0; for (let i = 0; i < oct; i++) { t += amp * vnoise(x * f, y * f, px * f, py * f, sd + i * 17); n += amp; amp *= 0.5; f *= 2; } return t / n; }
+function makeTex(size, fill, srgb) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const g = c.getContext('2d'), img = g.createImageData(size, size);
+  fill(img.data, size); g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function normalFrom(hgt, size, strength) {
+  return makeTex(size, (d) => {
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const H = (a, b) => hgt[((b + size) % size) * size + ((a + size) % size)];
+      const dx = (H(x + 1, y) - H(x - 1, y)) * strength, dy = (H(x, y + 1) - H(x, y - 1)) * strength;
+      const l = Math.hypot(dx, dy, 1), i = (y * size + x) * 4;
+      d[i] = (-dx / l * 0.5 + 0.5) * 255; d[i + 1] = (dy / l * 0.5 + 0.5) * 255; d[i + 2] = (1 / l * 0.5 + 0.5) * 255; d[i + 3] = 255;
+    }
+  }, false);
+}
+function barkSet(size, charred) {
+  const hgt = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const u = x / size, v = y / size;
+    const warp = fbm2(u * 3, v * 2, 3, 2, 3, 4);
+    const col = u * 11 + (warp - 0.5) * 2.2;                 // wavy fissures running along the log
+    const dl = Math.abs(col - Math.round(col)) * 2;          // 0 in a fissure, 1 mid-plate
+    const wid = 0.12 + fbm2(u * 11, v * 3, 11, 3, 5, 2) * 0.25;
+    const plate = Math.min(1, Math.max(0, (dl - wid) / 0.18));
+    const row = v * 7 + fbm2(u * 5, v * 3, 5, 3, 9, 3) * 2.5, dr = Math.abs(row - Math.round(row)) * 2;
+    const brk = (hash2(Math.round(col), Math.round(row), 4) > 0.55 && dr < 0.07) ? 0.35 : 1;  // some plates split across
+    const fine = fbm2(u * 64, v * 16, 64, 16, 11, 3);
+    hgt[y * size + x] = Math.pow(plate, 0.6) * brk * 0.8 + fine * 0.2;
+  }
+  const map = makeTex(size, d => { for (let i = 0; i < size * size; i++) { const h = hgt[i], k = i * 4;
+    if (charred) { const v = 10 + h * 38; d[k] = v * 1.05; d[k + 1] = v * 0.85; d[k + 2] = v * 0.75; }
+    else { const v = 14 + h * 105, grey = h * h * 40; d[k] = v * 0.86 + grey; d[k + 1] = v * 0.66 + grey; d[k + 2] = v * 0.5 + grey; }
+    d[k + 3] = 255; } }, true);
+  const emis = charred ? makeTex(size, d => { for (let i = 0; i < size * size; i++) { const h = hgt[i], k = i * 4, e = Math.max(0, 0.26 - h) / 0.26; const v = Math.pow(e, 1.5) * 255; d[k] = v; d[k + 1] = v * 0.32; d[k + 2] = v * 0.06; d[k + 3] = 255; } }, true) : null;
+  return { map, normal: normalFrom(hgt, size, 9), emis };
+}
+function stoneSet(size) {
+  const hgt = new Float32Array(size * size);
+  const map = makeTex(size, d => { for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const u = x / size, v = y / size, n = fbm2(u * 6, v * 6, 6, 6, 21, 5), sp = hash2(x, y, 5), i = y * size + x, k = i * 4;
+    hgt[i] = n + (sp > 0.97 ? 0.15 : 0);
+    let c = 48 + n * 62; if (sp > 0.985) c += 60; if (sp < 0.02) c -= 40;
+    d[k] = c * 0.95; d[k + 1] = c * 0.97; d[k + 2] = c * 1.04; d[k + 3] = 255; } }, true);
+  return { map, normal: normalFrom(hgt, size, 7) };
+}
+function emberBed(size) {
+  const pts = Array.from({ length: 70 }, (_, i) => [hash2(i, 1, 9) * size, hash2(i, 2, 9) * size]);
+  return makeTex(size, d => { for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    let a = 1e9, b = 1e9; for (const [px, py] of pts) { const q = Math.hypot(x - px, y - py); if (q < a) { b = a; a = q; } else if (q < b) b = q; }
+    const edge = Math.max(0, 1 - (b - a) / 5), n = fbm2(x / size * 8, y / size * 8, 8, 8, 31, 3);
+    const r = Math.hypot(x - size / 2, y - size / 2) / (size / 2), fall = Math.max(0, 1 - r * r);
+    const e = Math.min(1, (edge * 0.9 + Math.max(0, n - 0.5) * 1.6) * fall), k = (y * size + x) * 4;
+    d[k] = 255 * e; d[k + 1] = 90 * e * e; d[k + 2] = 18 * e * e * e; d[k + 3] = 255; } }, true);
+}
+function ringTex(size) {
+  return makeTex(size, d => { for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const dx = x - size / 2, dy = y - size / 2, r = Math.hypot(dx, dy) / (size / 2), a = Math.atan2(dy, dx);
+    const ring = 0.5 + 0.5 * Math.sin((r + fbm2(a / 6.283 * 8 + 8, r * 2, 8, 2, 41, 2) * 0.06) * 70), k = (y * size + x) * 4;
+    const bark = r > 0.9 ? 0.35 : 1, c = (150 + ring * 40) * bark;
+    d[k] = c; d[k + 1] = c * 0.75; d[k + 2] = c * 0.5; d[k + 3] = 255; } }, true);
+}
+const groundH = (x, z) => { const d = Math.hypot(x, z); let y = Math.sin(x * 0.18) * Math.cos(z * 0.15) * 0.35 + Math.sin(x * 0.05 + z * 0.07) * 0.9 + Math.sin(x * 0.6 + z * 0.4) * 0.04; y *= THREE.MathUtils.smoothstep(d, 3, 14); y -= Math.max(0, 1.3 - d) * 0.12; return y; };
+
 const NOISE_GLSL = `
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);
@@ -97,8 +172,13 @@ export function startScene(canvas, opts = {}) {
     pos.setY(i, y);
   }
   gGeo.computeVertexNormals();
-  const ground = new THREE.Mesh(gGeo, new THREE.MeshStandardMaterial({ color: 0xe9eef8, roughness: 0.82, metalness: 0, bumpMap: snowBump, bumpScale: 0.6 }));
+  const ground = new THREE.Mesh(gGeo, new THREE.MeshStandardMaterial({ color: 0xe9eef8, roughness: 0.7, metalness: 0, bumpMap: snowBump, bumpScale: 0.6 }));
   ground.receiveShadow = true; scene.add(ground);
+  // warm firelight pooling on the snow
+  const poolG = new THREE.RingGeometry(0.01, 6.5, 96, 32); poolG.rotateX(-Math.PI / 2);
+  { const pp = poolG.attributes.position; for (let k = 0; k < pp.count; k++) pp.setY(k, groundH(pp.getX(k), pp.getZ(k)) + 0.015); }
+  const pool = new THREE.Mesh(poolG, new THREE.MeshBasicMaterial({ map: softDot('rgba(255,150,70,1)', 'rgba(255,110,40,0)'), transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 }));
+  pool.renderOrder = 1; scene.add(pool);
 
   // sparkle in the snow
   {
@@ -110,26 +190,33 @@ export function startScene(canvas, opts = {}) {
   }
 
   // ---------- fire pit ----------
-  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x3e4047, roughness: 0.9, flatShading: false });
+  const stoneTex = stoneSet(256);
+  const stoneMat = new THREE.MeshStandardMaterial({ map: stoneTex.map, normalMap: stoneTex.normal, normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.88, vertexColors: true });
   const snowMat = new THREE.MeshStandardMaterial({ color: 0xf2f5fb, roughness: 0.75 });
   for (let i = 0; i < 15; i++) {
-    const g = new THREE.SphereGeometry(0.26, 14, 10), p = g.attributes.position, ph = rand() * 10;
-    for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k); const s = 1 + 0.16 * Math.sin(x * 11 + ph) * Math.cos(z * 9 - ph) + 0.08 * Math.sin(y * 17 + ph * 2); p.setXYZ(k, x * s, y * s, z * s); }
+    const g = new THREE.SphereGeometry(0.26, 28, 20), p = g.attributes.position, ph = rand() * 10;
+    for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k); const s = 1 + 0.16 * Math.sin(x * 11 + ph) * Math.cos(z * 9 - ph) + 0.08 * Math.sin(y * 17 + ph * 2) + 0.03 * Math.sin(x * 37 + z * 29 + ph); p.setXYZ(k, x * s, y * s, z * s); }
+    // bake scale and tilt so the top of each stone can catch a dusting of snow
+    g.scale(rr(1, 1.3), rr(0.6, 0.85), rr(0.9, 1.2)); g.rotateX(rand() * 0.6 - 0.3); g.rotateY(rand() * 6); g.rotateZ(rand() * 0.6 - 0.3);
     g.computeVertexNormals();
+    const nrm = g.attributes.normal, col = new Float32Array(p.count * 3), tint = 0.75 + rand() * 0.35, warm = rand() * 0.08;
+    for (let k = 0; k < p.count; k++) { const sn = THREE.MathUtils.smoothstep(nrm.getY(k), 0.75, 0.95) * 0.45; const bx = tint + warm, by = tint, bz = tint - warm * 0.5; col[k * 3] = bx + (2.6 - bx) * sn; col[k * 3 + 1] = by + (2.65 - by) * sn; col[k * 3 + 2] = bz + (2.8 - bz) * sn; }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const m = new THREE.Mesh(g, stoneMat), t = i / 15 * Math.PI * 2;
     m.position.set(Math.cos(t) * 1.15, 0.05, Math.sin(t) * 1.15);
-    m.scale.set(rr(1, 1.3), rr(0.6, 0.85), rr(0.9, 1.2)); m.rotation.set(rand(), rand() * 6, rand());
     m.castShadow = m.receiveShadow = true; scene.add(m);
     rand();
   }
-  const ash = new THREE.Mesh(new THREE.CircleGeometry(1.05, 40), new THREE.MeshStandardMaterial({ color: 0x1b1512, roughness: 1, emissive: 0x3a1004, emissiveIntensity: 0.6 }));
+  const bedTex = emberBed(256);
+  const ashMat = new THREE.MeshStandardMaterial({ color: 0x1b1512, roughness: 1, emissive: 0xffffff, emissiveMap: bedTex, emissiveIntensity: 1.6 });
+  const ash = new THREE.Mesh(new THREE.CircleGeometry(1.05, 48), ashMat);
   ash.rotation.x = -Math.PI / 2; ash.position.y = 0.0; ash.receiveShadow = true; scene.add(ash);
 
-  const bark = noiseTex(128, (x, y) => { const s = Math.sin(x * 0.9 + Math.sin(y * 0.08) * 3) * 0.5 + 0.5; const v = 40 + s * 45 + rand() * 18; return [v * 1.05, v * 0.72, v * 0.5]; }, [1, 2]);
-  bark.colorSpace = THREE.SRGBColorSpace;
-  const logMat = new THREE.MeshStandardMaterial({ map: bark, roughness: 0.95 });
-  const burntMat = new THREE.MeshStandardMaterial({ color: 0x2a1a12, roughness: 1 });
-  const charMat = new THREE.MeshStandardMaterial({ color: 0x140c08, roughness: 1, emissive: 0xff3c0a, emissiveIntensity: 0.8 });
+  const bk = barkSet(512, false), ch = barkSet(256, true);
+  bk.map.repeat.set(2, 1); bk.normal.repeat.set(2, 1);
+  const logMat = new THREE.MeshStandardMaterial({ map: bk.map, normalMap: bk.normal, normalScale: new THREE.Vector2(1.8, 1.8), roughness: 0.93 });
+  const burntMat = new THREE.MeshStandardMaterial({ map: ch.map, normalMap: ch.normal, roughness: 1 });
+  const charMat = new THREE.MeshStandardMaterial({ map: ch.map, normalMap: ch.normal, roughness: 1, emissive: 0xffffff, emissiveMap: ch.emis, emissiveIntensity: 1.4 });
   const logs = [];
   const UP = new THREE.Vector3(0, 1, 0);
   for (let i = 0; i < 7; i++) {
@@ -137,21 +224,21 @@ export function startScene(canvas, opts = {}) {
     const a = new THREE.Vector3(Math.cos(t) * 0.62, -0.05, Math.sin(t) * 0.62);
     const b = new THREE.Vector3(Math.cos(t + 0.5) * 0.07, 1.0, Math.sin(t + 0.5) * 0.07);
     const dir = b.clone().sub(a), len = dir.length();
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.085, len, 10), burntMat);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.085, len, 18, 6), burntMat);
     m.position.copy(a).add(b).multiplyScalar(0.5);
     m.quaternion.setFromUnitVectors(UP, dir.normalize());
     m.castShadow = true; scene.add(m);
-    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.075, len * 0.45, 10), charMat);
+    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.075, len * 0.45, 18, 4), charMat);
     tip.position.y = -len * 0.18; tip.scale.setScalar(1.06); m.add(tip); logs.push(tip);
   }
   for (let i = 0; i < 2; i++) {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 1.6, 12), logMat);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 1.6, 24, 6), charMat);
     m.rotation.z = Math.PI / 2; m.rotation.y = i ? 0.9 : -0.6; m.position.y = 0.02; m.castShadow = true; scene.add(m);
   }
   const coalMat = new THREE.MeshStandardMaterial({ color: 0x2a0f05, emissive: 0xff5a14, emissiveIntensity: 2.2, roughness: 1 });
   const coals = [];
-  for (let i = 0; i < 26; i++) {
-    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(rr(0.04, 0.09), 0), coalMat.clone());
+  for (let i = 0; i < 40; i++) {
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(rr(0.035, 0.09), 1), coalMat.clone());
     const r = Math.sqrt(rand()) * 0.55, t = rand() * 6.283; m.position.set(Math.cos(t) * r, 0.02, Math.sin(t) * r); m.rotation.set(rand() * 6, rand() * 6, 0);
     coals.push(m); scene.add(m);
   }
@@ -240,11 +327,17 @@ export function startScene(canvas, opts = {}) {
 
   // ---------- log benches ----------
   const seatPts = [];
+  const ringMat = new THREE.MeshStandardMaterial({ map: ringTex(256), roughness: 0.9 });
   [[-3.0, 0.5, 1.4], [0.7, -3.0, -0.1], [2.5, 2.1, 2.3]].forEach(([x, z, ry]) => {
     const g = new THREE.Group();
-    const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 2.0, 16), logMat); lg.rotation.z = Math.PI / 2; lg.castShadow = lg.receiveShadow = true;
-    const ring = new THREE.Mesh(new THREE.CircleGeometry(0.24, 16), new THREE.MeshStandardMaterial({ color: 0xb38a5c, roughness: 0.9 }));
-    ring.position.x = 1.0; ring.rotation.y = Math.PI / 2;
+    const lgG = new THREE.CylinderGeometry(0.24, 0.26, 2.0, 40, 24, true), lp = lgG.attributes.position, ph = rand() * 9;
+    for (let k = 0; k < lp.count; k++) { const X = lp.getX(k), Y = lp.getY(k), Z = lp.getZ(k), a = Math.atan2(Z, X);
+      const bump = 1 + 0.05 * Math.sin(Y * 3.1 + ph) + 0.035 * Math.sin(a * 3 + Y * 1.7 + ph) + 0.06 * Math.exp(-Math.pow((Y - 0.35 + ph * 0.02) * 7, 2)) * Math.max(0, Math.cos(a - ph));
+      lp.setX(k, X * bump); lp.setZ(k, Z * bump); }
+    lgG.computeVertexNormals();
+    const lg = new THREE.Mesh(lgG, logMat); lg.rotation.z = Math.PI / 2; lg.castShadow = lg.receiveShadow = true;
+    const ring = new THREE.Mesh(new THREE.CircleGeometry(0.245, 40), ringMat), ring2 = ring.clone();
+    ring.position.x = 1.0; ring.rotation.y = Math.PI / 2; ring2.position.x = -1.0; ring2.rotation.y = -Math.PI / 2; g.add(ring2);
     const sn = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1.9, 16, 1, false, -0.9, 1.8), snowMat); sn.rotation.z = Math.PI / 2; sn.position.y = 0.08; sn.scale.set(1, 1, 0.9);
     g.add(lg, ring, sn); g.position.set(x, 0.2, z); g.rotation.y = ry; scene.add(g);
     g.updateMatrixWorld();
@@ -305,11 +398,11 @@ export function startScene(canvas, opts = {}) {
     const flick = 0.82 + 0.1 * Math.sin(time * 9.1) + 0.06 * Math.sin(time * 23.7 + 1.3) + 0.05 * Math.sin(time * 3.3);
     fire.intensity = 20 * flick * B; fireFill.intensity = 2.5 * flick * B;
     fire.position.x = Math.sin(time * 5.3) * 0.05; fire.position.z = Math.cos(time * 4.1) * 0.05;
-    glow.material.opacity = 0.18 * flick * B;
+    glow.material.opacity = 0.18 * flick * B; pool.material.opacity = 0.34 * (0.85 + 0.15 * flick) * B;
     camera.getWorldDirection(camDir);
     const ang = Math.atan2(camera.position.x, camera.position.z);
     flames.forEach((m, i) => { m.rotation.y = ang; m.material.uniforms.uTime.value = time; m.position.x = Math.cos(ang) * m.userData.off; m.position.z = -Math.sin(ang) * m.userData.off; m.scale.setScalar(1 + boost * 0.45); m.position.y = m.userData.y0 * (1 + boost * 0.45); });
-    logs.forEach((m, i) => { m.material.emissiveIntensity = 0.6 + 0.35 * Math.sin(time * 2 + i); });
+    charMat.emissiveIntensity = (1.1 + 0.45 * Math.sin(time * 2.2) + 0.2 * Math.sin(time * 5.3)) * B; ashMat.emissiveIntensity = (1.4 + 0.4 * Math.sin(time * 1.7 + 1)) * B;
     coals.forEach((m, i) => { m.material.emissiveIntensity = 1.6 + 1.0 * Math.sin(time * (1.3 + i % 5 * 0.3) + i); });
     for (let i = 0; i < EN; i++) {
       const L = life[i]; L.t += dt; if (L.t > L.max) resetEmber(i);
@@ -341,6 +434,7 @@ export function startScene(canvas, opts = {}) {
   return {
     setInteractive(v) { controls.enabled = v; },
     celebrate(on = true) { party = on ? 1 : 0; },
+    project(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * canvas.clientWidth, y: (1 - v.y) / 2 * canvas.clientHeight }; },
     seats() {
       const w = canvas.clientWidth, h = canvas.clientHeight, v = new THREE.Vector3();
       return seatPts.map(p => { v.copy(p).project(camera); return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, ok: v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 }; });
