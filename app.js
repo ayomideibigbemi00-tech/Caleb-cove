@@ -53,7 +53,8 @@ const db = {
   async add(t, row) {
     guard(t, row);
     if (DEMO) return local.add(t, row);
-    const { data, error } = await sb.from(t).insert(row).select('id').single();
+    // Wishes stay sealed until New Year's Eve, so the database won't hand the new row back: just insert it.
+    const { data, error } = t === 'wishes' ? await sb.from(t).insert(row).then(r => ({ data: { id: null }, error: r.error })) : await sb.from(t).insert(row).select('id').single();
     if (error) { const m = String(error.message || ''); if (/keep it kind/.test(m)) toast(KIND); else if (/slow down/.test(m)) toast(SLOW); throw error; }
     recent.push([t, Date.now()]); return data;
   },
@@ -728,7 +729,7 @@ async function loadWishes() {
   tick();
   const mineW = myWishes();
   $('wmineHead').hidden = !mineW.length;
-  $('wmine').innerHTML = mineW.map(w => `<li><b>Sealed</b><span>${when(w.at)}</span><p>${esc(w.text)}</p><button class="del" data-wd="${esc(w.id)}">Take it back</button></li>`).join('');
+  $('wmine').innerHTML = mineW.map(w => `<li><b>Sealed</b><span>${when(w.at)}</span><p>${esc(w.text)}</p>${w.id ? `<button class="del" data-wd="${esc(w.id)}">Take it back</button>` : ''}</li>`).join('');
   $('wopen').hidden = !open;
   if (open) {
     try { const rows = await db.list('wishes', 'id,name,text,created_at', 'created_at');
@@ -744,12 +745,12 @@ $('wform').onsubmit = async e => {
   if (!text) { $('wtext').focus(); return; }
   store.set('cove-name', name);
   $('wsend').disabled = true; $('wstatus').textContent = 'Folding it up…';
-  try { const row = await db.add('wishes', { name, text, owner_token: token }); mine.add(row.id); saveMine();
-    store.set('cove-wishes', [{ id: row.id, text, at: new Date().toISOString() }].concat(myWishes()));
+  try { const row = await db.add('wishes', { name, text, owner_token: token }); if (row.id) { mine.add(row.id); saveMine(); }
+    store.set('cove-wishes', [{ id: row.id || '', text, at: new Date().toISOString() }].concat(myWishes()));
     $('wtext').value = ''; $('wstatus').textContent = DEMO ? demoNote : 'In the jar. See you on New Year\'s Eve!';
     const jar = document.querySelector('.jar'); jar.classList.remove('shake'); void jar.getBoundingClientRect(); jar.classList.add('shake');
     await loadWishes();
-  } catch (err) { $('wstatus').textContent = 'That didn\'t save. Try again in a moment.'; }
+  } catch (err) { const m = String((err && err.message) || ''); if (!/kind|slow/.test(m)) $('wstatus').textContent = 'That didn\'t save' + (m && !DEMO ? ' (' + m.slice(0, 80) + ')' : '') + '. Try again in a moment.'; }
   $('wsend').disabled = false;
 };
 document.getElementById('page-wishes').addEventListener('click', async e => {
@@ -1080,7 +1081,7 @@ $('ldate').textContent = new Date().toLocaleDateString(undefined, { month: 'long
 $('letterLantern').onclick = () => { location.hash = '#/'; setTimeout(() => $('lanternOpen').click(), 300); };
 /* ---------- pick up new versions of the site without a manual refresh ---------- */
 {
-  const BUILD = '12';
+  const BUILD = '13';
   const check = async () => {
     try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const { v } = await r.json();
       if (v && v !== BUILD && !playing && sessionStorage.getItem('cove-reloaded') !== v) { sessionStorage.setItem('cove-reloaded', v); location.reload(); } } catch (e) {}
