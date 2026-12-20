@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Caleb's Cove</title>
+<meta name="description" content="A Christmas gathering place around a 3D bonfire in the snow: a gratitude wall, games and Christmas music.">
+<meta property="og:title" content="Caleb's Cove">
+<meta property="og:description" content="Pull up a log by the fire. Share what you're grateful for, play a round, and listen to Christmas music together.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 6c6 12 16 16 16 30a16 16 0 0 1-32 0c0-8 5-12 8-18 2 6 4 8 6 8-2-8 0-14 2-20z' fill='%23ff7a2f'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<nav id="nav">
+  <div class="wrap">
+    <a class="brand" href="#/">Caleb's Cove</a>
+    <div class="links">
+      <a href="#/" data-r="home">Fire</a>
+      <a href="#/wall" data-r="wall">Wall</a>
+      <a href="#/memories" data-r="memories">Memories</a>
+      <a href="#/games" data-r="games">Games</a>
+      <a href="#/music" data-r="music">Music</a>
+    </div>
+  </div>
+</nav>
+
+<canvas id="snow" aria-hidden="true"></canvas>
+<main>
+<!-- HOME -->
+<section class="page" id="page-home">
+  <div class="hero">
+    <canvas id="world" aria-label="A 3D bonfire burning in the snow in a pine forest at night"></canvas>
+    <div class="shade"></div>
+    <div class="copy"><div class="wrap">
+      <div class="count" id="count"><b>…</b><span>days until Christmas</span></div>
+      <h1>Caleb's Cove</h1>
+      <p>Pull up a log by the fire. Pin what you're grateful for this year, play a round with friends, and let the music play.</p>
+      <div class="row">
+        <a class="btn" href="#/wall">Pin a note</a>
+        <button class="btn ghost" id="heroPlay">Play Christmas music</button>
+      </div>
+    </div></div>
+    <div class="hint">Drag to look around</div>
+  </div>
+</section>
+
+<!-- WALL -->
+<section class="page" id="page-wall" hidden>
+  <div class="wrap pad">
+    <div class="head">
+      <div><h2>The gratitude wall</h2>
+      <p class="lede">The people who showed up, the ways you grew, the moments that stuck, the little things. Pin a note to the board and give someone else's a heart.</p></div>
+      <div class="stat"><b id="ncount">0</b><span>notes pinned</span></div>
+    </div>
+    <form class="compose" id="gform">
+      <div class="crow">
+        <label class="sr" for="gname">Your name</label><input id="gname" maxlength="40" placeholder="Your name" autocomplete="nickname">
+        <div class="chips" id="gcats" role="group" aria-label="Kind of gratitude"></div>
+      </div>
+      <label class="sr" for="gtext">Your note</label>
+      <textarea id="gtext" maxlength="600" placeholder="This year I'm grateful for…"></textarea>
+      <div class="row between"><span class="note" id="gstatus"></span><button class="btn" id="gsend" type="submit">Pin it to the board</button></div>
+    </form>
+    <div class="chips" id="gfilter" role="group" aria-label="Filter notes"></div>
+  </div>
+  <div class="board"><div class="wrap"><div class="notes" id="wall"><div class="empty">Opening the board…</div></div></div></div>
+</section>
+
+<!-- MEMORIES -->
+<section class="page" id="page-memories" hidden>
+  <div class="wrap pad">
+    <div class="head">
+      <div><h2>Memories of the year</h2>
+      <p class="lede">Share a photo of a moment from this year that you'll want to remember: a trip, a win, a person, a quiet morning.</p></div>
+      <div class="stat"><b id="mcount">0</b><span>memories shared</span></div>
+    </div>
+    <form class="compose" id="mform">
+      <div class="drop" id="drop">
+        <input type="file" id="mfile" accept="image/jpeg,image/png,image/webp,image/heic,image/*">
+        <div id="dropText"><b>Choose a photo</b><span>or drop it here. JPG, PNG or WebP.</span></div>
+        <img id="mprev" alt="" hidden>
+      </div>
+      <div class="crow">
+        <label class="sr" for="mname">Your name</label><input id="mname" maxlength="40" placeholder="Your name" autocomplete="nickname">
+        <label class="sr" for="mcap">Caption</label><input id="mcap" maxlength="200" placeholder="What was happening here?">
+      </div>
+      <div class="row between"><span class="note" id="mstatus">Photos are visible to everyone with the link to this site.</span><button class="btn" id="msend" type="submit">Share memory</button></div>
+    </form>
+    <div class="gallery" id="gallery"><div class="empty">Opening the album…</div></div>
+  </div>
+</section>
+
+<!-- GAMES -->
+<section class="page" id="page-games" hidden>
+  <div class="wrap pad">
+    <div class="head"><div><h2>Games by the fire</h2>
+    <p class="lede">Catch the falling snow before time runs out, or match the ornaments in as few flips as you can.</p></div></div>
+    <div class="games">
+      <div class="panel">
+        <h3>Snowfall</h3>
+        <div class="note">Move with your mouse, finger or arrow keys. Snowflakes are 1 point, gold stars 5, coal takes away 3. You have 30 seconds.</div>
+        <div class="stage">
+          <canvas id="cv" aria-label="Snowfall game" tabindex="0"></canvas>
+          <div class="over" id="over"><div><h4 id="otitle">Ready?</h4><p id="otext">Catch as much as you can in 30 seconds.</p><input id="sname" maxlength="40" placeholder="Your name for the leaderboard" style="max-width:280px;margin:0 auto 14px;display:block"><button class="btn" id="play">Start</button></div></div>
+        </div>
+        <div class="hud"><span id="score">Score 0</span><span id="time">30s</span></div>
+        <h3 class="sub">Cove leaderboard</h3>
+        <ol class="lb" id="board"><li><span>No scores yet</span><span></span></li></ol>
+      </div>
+      <div class="panel">
+        <h3>Ornament match</h3>
+        <div class="note">Flip two at a time and find all eight pairs.</div>
+        <div class="mem" id="mem"></div>
+        <div class="hud"><span id="moves">0 moves</span><span id="mbest"></span></div>
+        <div class="row" style="margin-top:14px"><button class="btn ghost" id="mreset">Shuffle</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MUSIC -->
+<section class="page" id="page-music" hidden>
+  <div class="wrap pad">
+    <div class="head"><div><h2>Christmas music</h2>
+    <p class="lede">The real recordings, right here. Press play and keep exploring: the music keeps going while you move around the Cove.</p></div>
+    <div class="row"><button class="btn" id="playAll">Play all</button><button class="btn ghost" id="shuffleAll">Shuffle</button></div></div>
+    <ol class="hits" id="hits"></ol>
+
+    <div class="head" style="margin-top:64px"><div><h3 class="h3big">Fireside carols</h3>
+    <p class="lede">Five classic carols for grand piano, strings, bells and bass, recorded for the Cove.</p></div></div>
+    <ol class="hits" id="carols"></ol>
+
+    <div class="share">
+      <div>
+        <h3 class="h3big">The Cove playlist</h3>
+        <p class="lede">Add the song that makes it feel like Christmas to you. Paste a YouTube link and everyone can play it here.</p>
+        <form class="pform" id="pform">
+          <label class="sr" for="ptitle">Song</label><input id="ptitle" maxlength="80" placeholder="Song">
+          <label class="sr" for="partist">Artist</label><input id="partist" maxlength="80" placeholder="Artist">
+          <label class="sr" for="plink">Link</label><input id="plink" class="full" maxlength="300" placeholder="YouTube or Spotify link (optional)">
+          <div class="row between full"><span class="note" id="pstatus"></span><button class="btn" id="psend" type="submit">Add song</button></div>
+        </form>
+      </div>
+      <ul class="plist" id="plist"><li><div>Loading the playlist…</div></li></ul>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- Music dock: lives outside the pages so it never stops when you switch -->
+<aside class="dock" id="dock" aria-label="Music player">
+  <div class="vid" id="vidWrap"><div id="yt"></div></div>
+  <div class="info"><small id="dSub">Christmas music</small><b id="dTitle">Nothing playing</b></div>
+  <div class="ctl">
+    <button class="ic" id="dPrev" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+    <button class="ic big" id="dPlay" aria-label="Play"><svg viewBox="0 0 24 24" id="dIcon"><path d="M7 4l13 8-13 8z"/></svg></button>
+    <button class="ic" id="dNext" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+  </div>
+  <div class="seek"><span id="dCur">0:00</span><input type="range" id="dSeek" min="0" max="1000" value="0" aria-label="Position in song"><span id="dDur">0:00</span></div>
+  <label class="vol"><span class="sr">Volume</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8a5 5 0 0 1 0 8" fill="none" stroke="currentColor" stroke-width="2"/></svg><input type="range" id="dVol" min="0" max="100" value="80"></label>
+  <label class="fire"><input type="checkbox" id="fire"> Crackling fire</label>
+  <button class="ic" id="dVideo" aria-label="Show or hide the video"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="14" height="12" rx="2"/><path d="M17 10l4-2v8l-4-2z"/></svg></button>
+</aside>
+<audio id="audio" preload="none"></audio>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="app.js"></script>
+<script type="module">
+const canvas=document.getElementById('world');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fine=matchMedia('(pointer: fine)').matches;
+try{
+  const {startScene}=await import('./scene.js');
+  window.coveScene=startScene(canvas,{reduced,interactive:fine});
+  window.dispatchEvent(new Event('cove:scene'));
+}catch(e){
+  console.log('3D scene unavailable',e);
+  const n=document.createElement('div');n.className='nogl';n.textContent='The 3D fire needs WebGL, which this browser has turned off.';canvas.after(n);
+}
+</script>
+</body>
+</html>
