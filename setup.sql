@@ -125,4 +125,4 @@ create policy "upload memories" on storage.objects for insert to anon
   with check (bucket_id = 'memories' and (storage.foldername(name))[1] = 'm');
 
 
--- Then run upgrade-1.sql (guestbook map and moderation) , upgrade-2.sql (wishes, reactions, games, stats) , upgrade-3.sql (playlist votes, lanterns) and upgrade-4.sql (spam protection).
+-- Then run upgrade-1.sql (guestbook map and moderation) , upgrade-2.sql (wishes, reactions, games, stats) , upgrade-3.sql (playlist votes, lanterns) , upgrade-4.sql (spam protection) and upgrade-5.sql (visitor reset).

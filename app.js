@@ -1088,7 +1088,7 @@ $('ldate').textContent = new Date().toLocaleDateString(undefined, { month: 'long
 $('letterLantern').onclick = () => { location.hash = '#/'; setTimeout(() => $('lanternOpen').click(), 300); };
 /* ---------- pick up new versions of the site without a manual refresh ---------- */
 {
-  const BUILD = '16';
+  const BUILD = '17';
   const check = async () => {
     try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const { v } = await r.json();
       if (v && v !== BUILD && !playing && sessionStorage.getItem('cove-reloaded') !== v) { sessionStorage.setItem('cove-reloaded', v); location.reload(); } } catch (e) {}
@@ -1112,6 +1112,12 @@ $('letterLantern').onclick = () => { location.hash = '#/'; setTimeout(() => $('l
   show();
   if (!store.get('cove-name', '') && !store.get('cove-asked', false)) { store.set('cove-asked', true); setTimeout(() => { if (!store.get('cove-name', '') && document.querySelector('.pop:not([hidden])') === null) ask(); }, 2500); }
 }
+$('areset').onclick = async () => {
+  const b = $('areset'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Reset to zero? Tap again'; return; }
+  delete b.dataset.sure; b.textContent = 'Reset visitor count';
+  try { const { data, error } = await sb.rpc('admin_reset_visitors', { k: adminKey }); if (error || !data) throw error; store.set('cove-ping', ''); $('aresetNote').textContent = 'Visitor count reset.'; loadStats(); }
+  catch (e) { $('aresetNote').textContent = 'Couldn\'t reset. Run the latest Supabase file first.'; }
+};
 loadSongs();
 route();
 }
