@@ -19,7 +19,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 6c6 12 16 16 16 30a16 16 0 0 1-32 0c0-8 5-12 8-18 2 6 4 8 6 8-2-8 0-14 2-20z' fill='%23ff7a2f'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 </head>
 <body>
@@ -195,6 +195,8 @@
           <span class="note">Your card picture is saved. Attach it with any of these:</span>
           <div class="chips">
             <a class="chip" id="sWa" target="_blank" rel="noopener">WhatsApp</a>
+            <a class="chip" id="sIg" href="https://www.instagram.com/" target="_blank" rel="noopener" title="Opens Instagram: press + (Create) and pick the saved card">Instagram</a>
+            <a class="chip" id="sSc" target="_blank" rel="noopener" title="Opens Snapchat with a link to the Cove: add the saved card to your snap">Snapchat</a>
             <a class="chip" id="sX" target="_blank" rel="noopener">X</a>
             <a class="chip" id="sFb" target="_blank" rel="noopener">Facebook</a>
             <a class="chip" id="sTg" target="_blank" rel="noopener">Telegram</a>
@@ -414,9 +416,9 @@
 </aside>
 <audio id="audio" preload="none"></audio>
 
-<script src="config.js?v=14"></script>
+<script src="config.js?v=15"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
-<script src="app.js?v=14"></script>
+<script src="app.js?v=15"></script>
 <script type="module">
 const canvas=document.getElementById('world');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;

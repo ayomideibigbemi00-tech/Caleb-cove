@@ -909,7 +909,7 @@ let drawCard = () => {};
     const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = fname(); a.click();
     const t = encodeURIComponent(text), u = encodeURIComponent(site), tu = encodeURIComponent(text + ' ' + site);
     $('sWa').href = 'https://wa.me/?text=' + tu; $('sX').href = 'https://x.com/intent/post?text=' + t + '&url=' + u;
-    $('sFb').href = 'https://www.facebook.com/sharer/sharer.php?u=' + u; $('sTg').href = 'https://t.me/share/url?url=' + u + '&text=' + t;
+    $('sSc').href = 'https://www.snapchat.com/scan?attachmentUrl=' + u; $('sFb').href = 'https://www.facebook.com/sharer/sharer.php?u=' + u; $('sTg').href = 'https://t.me/share/url?url=' + u + '&text=' + t;
     $('sMail').href = 'mailto:?subject=' + encodeURIComponent('A Christmas card for you') + '&body=' + tu;
     $('shareopts').hidden = false; $('cstatus').textContent = '';
   };
@@ -1088,7 +1088,7 @@ $('ldate').textContent = new Date().toLocaleDateString(undefined, { month: 'long
 $('letterLantern').onclick = () => { location.hash = '#/'; setTimeout(() => $('lanternOpen').click(), 300); };
 /* ---------- pick up new versions of the site without a manual refresh ---------- */
 {
-  const BUILD = '14';
+  const BUILD = '15';
   const check = async () => {
     try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const { v } = await r.json();
       if (v && v !== BUILD && !playing && sessionStorage.getItem('cove-reloaded') !== v) { sessionStorage.setItem('cove-reloaded', v); location.reload(); } } catch (e) {}
