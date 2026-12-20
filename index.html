@@ -7,10 +7,19 @@
 <meta name="description" content="A Christmas gathering place around a 3D bonfire in the snow: a gratitude wall, games and Christmas music.">
 <meta property="og:title" content="Caleb's Cove">
 <meta property="og:description" content="Pull up a log by the fire. Share what you're grateful for, play a round, and listen to Christmas music together.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ayomideibigbemi00-tech.github.io/Caleb-cove/">
+<meta property="og:image" content="https://ayomideibigbemi00-tech.github.io/Caleb-cove/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A bonfire burning in the snow in a pine forest at night, with the words Caleb's Cove">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://ayomideibigbemi00-tech.github.io/Caleb-cove/og.jpg">
+<meta name="theme-color" content="#0a1220">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 6c6 12 16 16 16 30a16 16 0 0 1-32 0c0-8 5-12 8-18 2 6 4 8 6 8-2-8 0-14 2-20z' fill='%23ff7a2f'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 </head>
 <body>
@@ -21,6 +30,7 @@
       <a href="#/" data-r="home">Fire</a>
       <a href="#/wall" data-r="wall">Wall</a>
       <a href="#/memories" data-r="memories">Memories</a>
+      <a href="#/guestbook" data-r="guestbook">Guestbook</a>
       <a href="#/games" data-r="games">Games</a>
       <a href="#/music" data-r="music">Music</a>
     </div>
@@ -34,8 +44,10 @@
   <div class="hero">
     <canvas id="world" aria-label="A 3D bonfire burning in the snow in a pine forest at night"></canvas>
     <div class="shade"></div>
+    <canvas id="fw" aria-hidden="true"></canvas>
     <div class="copy"><div class="wrap">
       <div class="count" id="count"><b>…</b><span>days until Christmas</span></div>
+      <div class="xmasline">It's Christmas in the Cove <button class="btn small" id="xmasGo">Light it up again</button></div>
       <h1>Caleb's Cove</h1>
       <p>Pull up a log by the fire. Pin what you're grateful for this year, play a round with friends, and let the music play.</p>
       <div class="row">
@@ -43,7 +55,7 @@
         <button class="btn ghost" id="heroPlay">Play Christmas music</button>
       </div>
     </div></div>
-    <div class="hint">Drag to look around</div>
+    <div class="hint" aria-hidden="true"><span class="h-fine">Drag the scene to look around</span><span class="h-touch">Swipe sideways to look around</span></div>
   </div>
 </section>
 
@@ -75,7 +87,7 @@
     <div class="head">
       <div><h2>Memories of the year</h2>
       <p class="lede">Share a photo of a moment from this year that you'll want to remember: a trip, a win, a person, a quiet morning.</p></div>
-      <div class="stat"><b id="mcount">0</b><span>memories shared</span></div>
+      <div class="side"><div class="stat"><b id="mcount">0</b><span>memories shared</span></div><button class="btn ghost" id="slideshow" type="button">▶ Play the year in review</button></div>
     </div>
     <form class="compose" id="mform">
       <div class="drop" id="drop">
@@ -90,6 +102,46 @@
       <div class="row between"><span class="note" id="mstatus">Photos are visible to everyone with the link to this site.</span><button class="btn" id="msend" type="submit">Share memory</button></div>
     </form>
     <div class="gallery" id="gallery"><div class="empty">Opening the album…</div></div>
+  </div>
+</section>
+
+<!-- GUESTBOOK -->
+<section class="page" id="page-guestbook" hidden>
+  <div class="wrap pad">
+    <div class="head">
+      <div><h2>The guestbook</h2>
+      <p class="lede">Sign in from wherever you are this Christmas and drop a pin on the map. Tap a pin to see who's there.</p></div>
+      <div class="side"><div class="stat"><b id="vcount">0</b><span>friends signed</span></div><div class="stat"><b id="ccount">0</b><span>countries</span></div></div>
+    </div>
+    <div class="gmap" id="gmap"><div class="empty">Unrolling the map…</div></div>
+    <div class="gbook">
+      <form class="compose" id="vform">
+        <div class="crow">
+          <label class="sr" for="vname">Your name</label><input id="vname" maxlength="40" placeholder="Your name" autocomplete="nickname">
+          <label class="sr" for="gcountry">Country</label><select id="gcountry"><option value="">Where are you visiting from?</option></select>
+        </div>
+        <div class="crow">
+          <label class="sr" for="vcity">City</label><input id="vcity" maxlength="60" placeholder="City (optional)">
+          <label class="sr" for="vmsg">Message</label><input id="vmsg" maxlength="160" placeholder="A short hello (optional)">
+        </div>
+        <div class="row between"><span class="note" id="vstatus">Only your country goes on the map. Your city is shown as text if you add it.</span><button class="btn" id="vsend" type="submit">Sign the guestbook</button></div>
+      </form>
+      <div><div class="note gfocus" id="gfocus"></div><ul class="glist" id="glist"><li class="empty">Opening the guestbook…</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- MODERATION (not in the menu) -->
+<section class="page" id="page-admin" hidden>
+  <div class="wrap pad narrow">
+    <h2>Moderation</h2>
+    <p class="lede">For the Cove's host. Enter the admin key once on this device and a Remove button appears on everything people post.</p>
+    <form class="compose" id="aform">
+      <label class="sr" for="akey">Admin key</label><input id="akey" type="password" autocomplete="off" placeholder="Admin key">
+      <div class="row between"><span class="note" id="astatus"></span><button class="btn" type="submit">Turn on moderation</button></div>
+    </form>
+    <p class="note" id="astate"></p>
+    <button class="btn ghost" id="aoff" hidden>Turn off on this device</button>
   </div>
 </section>
 
@@ -150,6 +202,15 @@
 </section>
 </main>
 
+<!-- Year in review slideshow -->
+<div class="show" id="show" hidden role="dialog" aria-modal="true" aria-label="Year in review">
+  <div class="stage" id="showStage"></div>
+  <div class="showcap"><div class="kicker">Our year, in memories · <span id="showN"></span></div><div id="showCap"></div></div>
+  <button class="ic sx" id="showClose" aria-label="Close slideshow"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" fill="none"/></svg></button>
+  <button class="ic sp" id="showPrev" aria-label="Previous photo"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.4" fill="none"/></svg></button>
+  <button class="ic sn" id="showNext" aria-label="Next photo"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="2.4" fill="none"/></svg></button>
+</div>
+
 <!-- Music dock: lives outside the pages so it never stops when you switch -->
 <aside class="dock" id="dock" aria-label="Music player">
   <div class="vid" id="vidWrap"><div id="yt"></div></div>
@@ -166,16 +227,15 @@
 </aside>
 <audio id="audio" preload="none"></audio>
 
-<script src="config.js?v=3"></script>
+<script src="config.js?v=4"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 <script type="module">
 const canvas=document.getElementById('world');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const fine=matchMedia('(pointer: fine)').matches;
 try{
   const {startScene}=await import('./scene.js');
-  window.coveScene=startScene(canvas,{reduced,interactive:fine});
+  window.coveScene=startScene(canvas,{reduced,interactive:true});
   window.dispatchEvent(new Event('cove:scene'));
 }catch(e){
   console.log('3D scene unavailable',e);

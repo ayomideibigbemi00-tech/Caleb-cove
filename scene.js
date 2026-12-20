@@ -183,7 +183,7 @@ export function startScene(canvas, opts = {}) {
   const flames = [];
   [[1.7, 2.8, 0.0, 0, 0.8], [1.3, 2.3, 0.22, 3.1, 0.65], [1.2, 2.1, -0.22, 5.7, 0.65]].forEach(([w, h, off, s, i]) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), flameMat(s, i));
-    m.position.set(off, h / 2 + 0.05, off * 0.5); m.userData.off = off; flames.push(m); scene.add(m);
+    m.position.set(off, h / 2 + 0.05, off * 0.5); m.userData.off = off; m.userData.y0 = m.position.y; flames.push(m); scene.add(m);
   });
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot('rgba(255,140,60,1)', 'rgba(255,90,20,0)'), transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
   glow.scale.set(4.5, 4.5, 1); glow.position.y = 0.7; scene.add(glow);
@@ -257,10 +257,27 @@ export function startScene(canvas, opts = {}) {
   const controls = new OrbitControls(camera, canvas);
   controls.target.set(0, 0.7, 0);
   controls.enableDamping = true; controls.enablePan = false; controls.enableZoom = false;
-  controls.minPolarAngle = 0.6; controls.maxPolarAngle = 1.42;
+  controls.minPolarAngle = 0.5; controls.maxPolarAngle = 1.45;
+  controls.rotateSpeed = 0.9;
   controls.autoRotate = !reduced; controls.autoRotateSpeed = 0.35;
-  controls.enabled = !!opts.interactive;
+  controls.enabled = opts.interactive !== false;
   controls.update();
+  // Phones: a sideways swipe turns the view, an up/down swipe still scrolls the page.
+  canvas.style.touchAction = 'pan-y';
+  canvas.style.cursor = 'grab';
+  // Pause the slow spin while someone is looking around, then resume.
+  let spinTimer = 0;
+  const holdSpin = () => { controls.autoRotate = false; clearTimeout(spinTimer); spinTimer = setTimeout(() => { controls.autoRotate = !reduced; }, 5000); };
+  controls.addEventListener('start', () => { holdSpin(); canvas.style.cursor = 'grabbing'; });
+  controls.addEventListener('end', () => { canvas.style.cursor = 'grab'; });
+  // Trackpads: a two-finger sideways swipe turns the view too.
+  const off = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  canvas.addEventListener('wheel', e => {
+    if (!controls.enabled || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+    e.preventDefault(); holdSpin();
+    off.copy(camera.position).sub(controls.target).applyAxisAngle(up, e.deltaX * 0.004);
+    camera.position.copy(controls.target).add(off);
+  }, { passive: false });
 
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
@@ -272,27 +289,31 @@ export function startScene(canvas, opts = {}) {
   }
   const ro = new ResizeObserver(resize); ro.observe(canvas); resize();
 
+  let party = 0, boost = 0;
   let visible = true, last = performance.now(), time = 0, running = true, paused = false;
   const io = new IntersectionObserver(e => { visible = e[0].isIntersecting; }); io.observe(canvas);
   const camDir = new THREE.Vector3();
 
   function step(dt) {
     time += dt;
+    boost += (party - boost) * Math.min(1, dt * 1.5);
+    const B = 1 + boost * 0.8;
     sky.material.uniforms.uTime.value = time;
     const flick = 0.82 + 0.1 * Math.sin(time * 9.1) + 0.06 * Math.sin(time * 23.7 + 1.3) + 0.05 * Math.sin(time * 3.3);
-    fire.intensity = 20 * flick; fireFill.intensity = 2.5 * flick;
+    fire.intensity = 20 * flick * B; fireFill.intensity = 2.5 * flick * B;
     fire.position.x = Math.sin(time * 5.3) * 0.05; fire.position.z = Math.cos(time * 4.1) * 0.05;
-    glow.material.opacity = 0.18 * flick;
+    glow.material.opacity = 0.18 * flick * B;
     camera.getWorldDirection(camDir);
     const ang = Math.atan2(camera.position.x, camera.position.z);
-    flames.forEach((m, i) => { m.rotation.y = ang; m.material.uniforms.uTime.value = time; m.position.x = Math.cos(ang) * m.userData.off; m.position.z = -Math.sin(ang) * m.userData.off; });
+    flames.forEach((m, i) => { m.rotation.y = ang; m.material.uniforms.uTime.value = time; m.position.x = Math.cos(ang) * m.userData.off; m.position.z = -Math.sin(ang) * m.userData.off; m.scale.setScalar(1 + boost * 0.45); m.position.y = m.userData.y0 * (1 + boost * 0.45); });
     logs.forEach((m, i) => { m.material.emissiveIntensity = 0.6 + 0.35 * Math.sin(time * 2 + i); });
     coals.forEach((m, i) => { m.material.emissiveIntensity = 1.6 + 1.0 * Math.sin(time * (1.3 + i % 5 * 0.3) + i); });
     for (let i = 0; i < EN; i++) {
       const L = life[i]; L.t += dt; if (L.t > L.max) resetEmber(i);
-      ep[i * 3 + 1] += L.vy * dt; ep[i * 3] += (Math.sin(time * 2 + L.ph) * 0.3 + L.sx) * dt; ep[i * 3 + 2] += Math.cos(time * 1.7 + L.ph) * 0.3 * dt;
+      ep[i * 3 + 1] += L.vy * B * dt; ep[i * 3] += (Math.sin(time * 2 + L.ph) * 0.3 + L.sx) * dt; ep[i * 3 + 2] += Math.cos(time * 1.7 + L.ph) * 0.3 * dt;
       const k = Math.max(0, 1 - L.t / L.max) * (0.6 + 0.4 * Math.sin(time * 20 + L.ph));
-      ec[i * 3] = 1.6 * k; ec[i * 3 + 1] = 0.55 * k; ec[i * 3 + 2] = 0.12 * k;
+      if (boost > 0.3 && i % 3 === 0) { const c = i % 2 ? [1.8, 1.4, 0.4] : [0.5, 1.6, 0.6]; ec[i * 3] = c[0] * k; ec[i * 3 + 1] = c[1] * k; ec[i * 3 + 2] = c[2] * k; }
+      else { ec[i * 3] = 1.6 * k; ec[i * 3 + 1] = 0.55 * k; ec[i * 3 + 2] = 0.12 * k; }
     }
     eg.attributes.position.needsUpdate = eg.attributes.color.needsUpdate = true;
     for (let i = 0; i < SN; i++) { const L = sl[i]; L.t += dt; if (L.t > L.max) resetSmoke(i); sp[i * 3 + 1] += 0.45 * dt; sp[i * 3] += L.sx * dt; }
@@ -316,6 +337,7 @@ export function startScene(canvas, opts = {}) {
 
   return {
     setInteractive(v) { controls.enabled = v; },
+    celebrate(on = true) { party = on ? 1 : 0; },
     renderOnce() { step(0.016); controls.update(); composer.render(); },
     pause() { paused = true; },
     resume() { paused = false; last = performance.now(); resize(); },

@@ -123,3 +123,6 @@ on conflict (id) do update set public = true, file_size_limit = 5242880, allowed
 drop policy if exists "upload memories" on storage.objects;
 create policy "upload memories" on storage.objects for insert to anon
   with check (bucket_id = 'memories' and (storage.foldername(name))[1] = 'm');
+
+
+-- Then run upgrade-1.sql (guestbook map and moderation).
