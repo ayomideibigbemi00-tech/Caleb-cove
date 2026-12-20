@@ -239,6 +239,7 @@ export function startScene(canvas, opts = {}) {
   });
 
   // ---------- log benches ----------
+  const seatPts = [];
   [[-3.0, 0.5, 1.4], [0.7, -3.0, -0.1], [2.5, 2.1, 2.3]].forEach(([x, z, ry]) => {
     const g = new THREE.Group();
     const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 2.0, 16), logMat); lg.rotation.z = Math.PI / 2; lg.castShadow = lg.receiveShadow = true;
@@ -246,6 +247,8 @@ export function startScene(canvas, opts = {}) {
     ring.position.x = 1.0; ring.rotation.y = Math.PI / 2;
     const sn = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1.9, 16, 1, false, -0.9, 1.8), snowMat); sn.rotation.z = Math.PI / 2; sn.position.y = 0.08; sn.scale.set(1, 1, 0.9);
     g.add(lg, ring, sn); g.position.set(x, 0.2, z); g.rotation.y = ry; scene.add(g);
+    g.updateMatrixWorld();
+    [-0.5, 0.5, 0].forEach(sx => seatPts.push(new THREE.Vector3(sx, 0.5, 0).applyMatrix4(g.matrixWorld)));
   });
 
   // ---------- post ----------
@@ -338,6 +341,10 @@ export function startScene(canvas, opts = {}) {
   return {
     setInteractive(v) { controls.enabled = v; },
     celebrate(on = true) { party = on ? 1 : 0; },
+    seats() {
+      const w = canvas.clientWidth, h = canvas.clientHeight, v = new THREE.Vector3();
+      return seatPts.map(p => { v.copy(p).project(camera); return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, ok: v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 }; });
+    },
     renderOnce() { step(0.016); controls.update(); composer.render(); },
     pause() { paused = true; },
     resume() { paused = false; last = performance.now(); resize(); },

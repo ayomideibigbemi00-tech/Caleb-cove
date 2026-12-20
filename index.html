@@ -19,7 +19,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 6c6 12 16 16 16 30a16 16 0 0 1-32 0c0-8 5-12 8-18 2 6 4 8 6 8-2-8 0-14 2-20z' fill='%23ff7a2f'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 </head>
 <body>
@@ -30,8 +30,10 @@
       <a href="#/" data-r="home">Fire</a>
       <a href="#/wall" data-r="wall">Wall</a>
       <a href="#/memories" data-r="memories">Memories</a>
+      <a href="#/wishes" data-r="wishes">Wishes</a>
       <a href="#/guestbook" data-r="guestbook">Guestbook</a>
       <a href="#/games" data-r="games">Games</a>
+      <a href="#/card" data-r="card">Card</a>
       <a href="#/music" data-r="music">Music</a>
     </div>
   </div>
@@ -45,8 +47,9 @@
     <canvas id="world" aria-label="A 3D bonfire burning in the snow in a pine forest at night"></canvas>
     <div class="shade"></div>
     <canvas id="fw" aria-hidden="true"></canvas>
+    <div class="seats" id="seats" aria-hidden="true"></div>
     <div class="copy"><div class="wrap">
-      <div class="count" id="count"><b>…</b><span>days until Christmas</span></div>
+      <div class="toprow"><div class="count" id="count"><b>…</b><span>days until Christmas</span></div><div class="here" id="here" hidden><i></i><span id="hereText"></span></div></div>
       <div class="xmasline">It's Christmas in the Cove <button class="btn small" id="xmasGo">Light it up again</button></div>
       <h1>Caleb's Cove</h1>
       <p>Pull up a log by the fire. Pin what you're grateful for this year, play a round with friends, and let the music play.</p>
@@ -105,6 +108,70 @@
   </div>
 </section>
 
+<!-- WISHES -->
+<section class="page" id="page-wishes" hidden>
+  <div class="wrap pad">
+    <div class="head">
+      <div><h2>Wishes for 2027</h2>
+      <p class="lede">Fold up a hope for next year and drop it in the jar. Nobody can read them until the jar opens on New Year's Eve, then everyone's wishes are revealed together.</p></div>
+      <div class="stat"><b id="wcount">0</b><span>wishes in the jar</span></div>
+    </div>
+    <div class="wishgrid">
+      <div class="jarbox">
+        <svg class="jar" viewBox="0 0 220 280" aria-hidden="true">
+          <defs><linearGradient id="glass" x1="0" x2="1"><stop offset="0" stop-color="#9fc3ff" stop-opacity=".18"/><stop offset=".5" stop-color="#fff" stop-opacity=".06"/><stop offset="1" stop-color="#9fc3ff" stop-opacity=".2"/></linearGradient>
+          <radialGradient id="jglow"><stop offset="0" stop-color="#ffc46b" stop-opacity=".55"/><stop offset="1" stop-color="#ffc46b" stop-opacity="0"/></radialGradient></defs>
+          <ellipse cx="110" cy="190" rx="110" ry="90" fill="url(#jglow)"/>
+          <rect x="62" y="14" width="96" height="26" rx="8" fill="#b9874f"/><rect x="62" y="30" width="96" height="6" fill="#8a5f33"/>
+          <path d="M70 40h80v14c26 10 40 34 40 64v116c0 18-14 30-32 30H62c-18 0-32-12-32-30V118c0-30 14-54 40-64z" fill="url(#glass)" stroke="#cfe0ff" stroke-opacity=".5" stroke-width="2.5"/>
+          <g id="jarStars"></g>
+          <path d="M48 120c4-22 14-36 30-44" stroke="#fff" stroke-opacity=".35" stroke-width="5" fill="none" stroke-linecap="round"/>
+        </svg>
+        <div class="opens" id="opens"></div>
+      </div>
+      <div>
+        <form class="compose" id="wform">
+          <label class="sr" for="wname">Your name</label><input id="wname" maxlength="40" placeholder="Your name" autocomplete="nickname">
+          <label class="sr" for="wtext">Your wish</label><textarea id="wtext" maxlength="300" placeholder="In 2027 I hope…"></textarea>
+          <div class="row between"><span class="note" id="wstatus">Your wish stays sealed until New Year's Eve.</span><button class="btn" id="wsend" type="submit">Drop it in the jar</button></div>
+        </form>
+        <h3 class="sub" id="wmineHead" hidden>Your wishes</h3>
+        <ul class="glist" id="wmine"></ul>
+      </div>
+    </div>
+    <div id="wopen" hidden>
+      <h3 class="h3big" style="margin-top:48px">The jar is open</h3>
+      <div class="notes wishes" id="wall2"></div>
+    </div>
+  </div>
+</section>
+
+<!-- CARD -->
+<section class="page" id="page-card" hidden>
+  <div class="wrap pad">
+    <div class="head"><div><h2>Send a Christmas card</h2>
+    <p class="lede">Write a card for someone, pick a look, and send it straight to WhatsApp or save the picture.</p></div></div>
+    <div class="cardgrid">
+      <form class="compose" id="cform">
+        <div class="chips" id="cstyle" role="group" aria-label="Card design">
+          <button type="button" class="chip" data-s="fire" aria-pressed="true">By the fire</button>
+          <button type="button" class="chip" data-s="snow" aria-pressed="false">Snowy night</button>
+          <button type="button" class="chip" data-s="gold" aria-pressed="false">Gold and green</button>
+        </div>
+        <label class="sr" for="cto">To</label><input id="cto" maxlength="40" placeholder="To (their name)">
+        <label class="sr" for="cmsg">Message</label><textarea id="cmsg" maxlength="240">Merry Christmas! Thank you for being part of my year. Wishing you warmth, joy and a brilliant 2027.</textarea>
+        <label class="sr" for="cfrom">From</label><input id="cfrom" maxlength="40" placeholder="From (your name)">
+        <div class="row">
+          <button class="btn" type="button" id="cshare">Send on WhatsApp</button>
+          <button class="btn ghost" type="button" id="csave">Save picture</button>
+        </div>
+        <span class="note" id="cstatus"></span>
+      </form>
+      <div class="cardprev"><canvas id="cardcv" width="1080" height="1350" aria-label="Preview of your card"></canvas></div>
+    </div>
+  </div>
+</section>
+
 <!-- GUESTBOOK -->
 <section class="page" id="page-guestbook" hidden>
   <div class="wrap pad">
@@ -134,13 +201,19 @@
 <!-- MODERATION (not in the menu) -->
 <section class="page" id="page-admin" hidden>
   <div class="wrap pad narrow">
-    <h2>Moderation</h2>
+    <h2>Host corner</h2>
     <p class="lede">For the Cove's host. Enter the admin key once on this device and a Remove button appears on everything people post.</p>
     <form class="compose" id="aform">
       <label class="sr" for="akey">Admin key</label><input id="akey" type="password" autocomplete="off" placeholder="Admin key">
       <div class="row between"><span class="note" id="astatus"></span><button class="btn" type="submit">Turn on moderation</button></div>
     </form>
     <p class="note" id="astate"></p>
+    <div id="astats" hidden>
+      <h3 class="sub">Your Cove at a glance</h3>
+      <div class="tiles" id="atiles"></div>
+      <h3 class="sub">Visitors over the last two weeks</h3>
+      <div class="bars" id="abars"></div>
+    </div>
     <button class="btn ghost" id="aoff" hidden>Turn off on this device</button>
   </div>
 </section>
@@ -160,6 +233,7 @@
         </div>
         <div class="hud"><span id="score">Score 0</span><span id="time">30s</span></div>
         <h3 class="sub">Cove leaderboard</h3>
+        <div class="chips" id="lbtabs" role="group" aria-label="Choose a game"><button type="button" class="chip" data-g="snow" aria-pressed="true">Snowfall</button><button type="button" class="chip" data-g="trivia" aria-pressed="false">Trivia</button><button type="button" class="chip" data-g="words" aria-pressed="false">Unscramble</button></div>
         <ol class="lb" id="board"><li><span>No scores yet</span><span></span></li></ol>
       </div>
       <div class="panel">
@@ -168,6 +242,24 @@
         <div class="mem" id="mem"></div>
         <div class="hud"><span id="moves">0 moves</span><span id="mbest"></span></div>
         <div class="row" style="margin-top:14px"><button class="btn ghost" id="mreset">Shuffle</button></div>
+      </div>
+    </div>
+    <div class="games two">
+      <div class="panel">
+        <h3>Christmas trivia</h3>
+        <div class="note">Ten questions, fifteen seconds each. Answer fast for bonus points.</div>
+        <div class="quiz" id="quiz">
+          <div class="qstart"><p>Songs, films and traditions from around the world. How well do you know Christmas?</p><input class="nm" maxlength="40" placeholder="Your name for the leaderboard" aria-label="Your name for the leaderboard"><button class="btn" id="qgo">Start trivia</button></div>
+        </div>
+        <div class="hud"><span id="qscore">Score 0</span><span id="qinfo"></span></div>
+      </div>
+      <div class="panel">
+        <h3>Unscramble</h3>
+        <div class="note">Unscramble as many Christmas words as you can in 60 seconds. Longer words score more.</div>
+        <div class="words" id="words">
+          <div class="qstart"><p>The letters are jumbled. Type the word and press Enter.</p><input class="nm" maxlength="40" placeholder="Your name for the leaderboard" aria-label="Your name for the leaderboard"><button class="btn" id="wgo">Start</button></div>
+        </div>
+        <div class="hud"><span id="wscore">Score 0</span><span id="wtime"></span></div>
       </div>
     </div>
   </div>
@@ -227,9 +319,9 @@
 </aside>
 <audio id="audio" preload="none"></audio>
 
-<script src="config.js?v=4"></script>
+<script src="config.js?v=5"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 <script type="module">
 const canvas=document.getElementById('world');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;

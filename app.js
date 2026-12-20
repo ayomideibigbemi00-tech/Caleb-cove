@@ -18,7 +18,18 @@ const saveMine = () => store.set('cove-mine', [...mine]);
 const saveHearted = () => store.set('cove-hearted', [...hearted]);
 let adminKey = store.get('cove-admin', '');
 const canDel = id => mine.has(id) || !!adminKey;
-const nameFields = ['gname', 'mname', 'sname', 'vname'];
+const reacted = new Set(store.get('cove-reacted', []));
+const REACTS = [['tree', '🎄', 'Christmas spirit'], ['laugh', '😂', 'Made me laugh'], ['moved', '🥹', 'Touched my heart']];
+const reactBar = (kind, x) => '<span class="reacts">' + REACTS.map(([k, e, l]) => { const n = (x.reactions || {})[k] || 0, on = reacted.has(x.id + ':' + k);
+  return `<button class="rx${n ? '' : ' zero'}" data-rk="${kind}" data-rid="${esc(x.id)}" data-re="${k}" aria-pressed="${on}" aria-label="${l}${n ? ', ' + n : ''}" title="${l}">${e}${n ? `<small>${n}</small>` : ''}</button>`; }).join('') + '</span>';
+async function onReact(b, rows, render) {
+  const id = b.dataset.rid, k = b.dataset.re, key = id + ':' + k, row = rows.find(x => x.id === id); if (!row) return;
+  const delta = reacted.has(key) ? -1 : 1; b.disabled = true;
+  try { await db.react(b.dataset.rk, id, k, delta); delta > 0 ? reacted.add(key) : reacted.delete(key); store.set('cove-reacted', [...reacted]);
+    row.reactions = Object.assign({}, row.reactions); row.reactions[k] = Math.max(0, (row.reactions[k] || 0) + delta); render(); }
+  catch (err) { b.disabled = false; }
+}
+const nameFields = ['gname', 'mname', 'sname', 'vname', 'wname', 'cfrom'];
 const savedName = store.get('cove-name', '');
 nameFields.forEach(i => { $(i).value = savedName; $(i).addEventListener('change', () => { const v = $(i).value.trim(); store.set('cove-name', v); nameFields.forEach(j => { if (j !== i) $(j).value = v; }); }); });
 
@@ -35,7 +46,8 @@ const local = {
 const db = {
   async list(t, cols, order) {
     if (DEMO) return order === 'score' ? local.list(t).sort((a, b) => b.score - a.score) : local.list(t);
-    const { data, error } = await sb.from(t).select(cols).order(order, { ascending: false }).limit(300);
+    let { data, error } = await sb.from(t).select(cols).order(order, { ascending: false }).limit(300);
+    if (error && /,(reactions|game)/.test(cols)) ({ data, error } = await sb.from(t).select(cols.replace(/,(reactions|game)/g, '')).order(order, { ascending: false }).limit(300));
     if (error) throw error; return data;
   },
   async add(t, row) {
@@ -50,8 +62,12 @@ const db = {
   async remove(t, id) {
     if (DEMO) return local.del(t, id);
     if (adminKey && !mine.has(id)) { const { data, error } = await sb.rpc('admin_remove', { kind: t, p: id, k: adminKey }); if (error || !data) throw error || new Error('denied'); return; }
-    const fn = { posts: 'remove_post', songs: 'remove_song', memories: 'remove_memory', visits: 'remove_visit' }[t];
+    const fn = { posts: 'remove_post', songs: 'remove_song', memories: 'remove_memory', visits: 'remove_visit', wishes: 'remove_wish' }[t];
     const { error } = await sb.rpc(fn, { p: id, token }); if (error) throw error;
+  },
+  async react(t, id, emoji, delta) {
+    if (DEMO) return local.patch(t, id, r => { r.reactions = r.reactions || {}; r.reactions[emoji] = Math.max(0, (r.reactions[emoji] || 0) + delta); });
+    const { error } = await sb.rpc('react', { kind: t, p: id, emoji, delta }); if (error) throw error;
   },
   async upload(blob) {
     const path = 'm/' + uuid() + '.jpg';
@@ -64,7 +80,7 @@ const db = {
 const demoNote = 'Preview mode: saved on this device only until the shared database is connected.';
 
 /* ---------- router ---------- */
-const PAGES = ['home', 'wall', 'memories', 'guestbook', 'games', 'music', 'admin'];
+const PAGES = ['home', 'wall', 'memories', 'wishes', 'guestbook', 'games', 'card', 'music', 'admin'];
 let current = null;
 function route() {
   const r = (location.hash.replace(/^#\/?/, '') || 'home').split(/[/?]/)[0];
@@ -81,8 +97,10 @@ function route() {
   if (page === 'games') { loadScores(); requestAnimationFrame(sizeGame); }
   if (page === 'music') loadSongs();
   if (page === 'guestbook') loadVisits();
+  if (page === 'wishes') loadWishes();
+  if (page === 'card') drawCard();
   if (page === 'admin') adminPage();
-  document.title = page === 'home' ? "Caleb's Cove" : ({ wall: 'Gratitude wall', memories: 'Memories', guestbook: 'Guestbook', games: 'Games', music: 'Music', admin: 'Moderation' }[page] + " · Caleb's Cove");
+  document.title = page === 'home' ? "Caleb's Cove" : ({ wall: 'Gratitude wall', memories: 'Memories', guestbook: 'Guestbook', wishes: 'Wishes for 2027', card: 'Send a card', games: 'Games', music: 'Music', admin: 'Host corner' }[page] + " · Caleb's Cove");
 }
 const nav = $('nav');
 const navState = () => nav.classList.toggle('solid', current !== 'home' || scrollY > 60);
@@ -133,7 +151,7 @@ if (DEMO) $('gstatus').textContent = demoNote;
 
 async function loadWall() {
   clearTimeout(wallTimer);
-  try { posts = await db.list('posts', 'id,name,cat,text,hearts,created_at', 'created_at'); renderWall(); }
+  try { posts = await db.list('posts', 'id,name,cat,text,hearts,created_at,reactions', 'created_at'); renderWall(); }
   catch (e) { if (!posts.length) $('wall').innerHTML = '<div class="empty">Couldn\'t reach the board right now. It will try again shortly.</div>'; }
   if (current === 'wall' && !DEMO) wallTimer = setTimeout(loadWall, 20000);
 }
@@ -143,13 +161,14 @@ function renderWall() {
   if (!list.length) { $('wall').innerHTML = `<div class="empty">${posts.length ? 'No notes in this one yet.' : 'The board is empty. Be the first to pin a note.'}</div>`; return; }
   $('wall').innerHTML = list.map(p => {
     const c = catOf(p.cat), r = (hashNum(p.id) * 6 - 3).toFixed(2), on = hearted.has(p.id);
-    return `<article class="pn" style="background:${c[2]};--r:${r}deg;--pin:${c[3]}"><div class="k">${c[1]}</div><p>${esc(p.text)}</p>
+    return `<article class="pn" style="background:${c[2]};--r:${r}deg;--pin:${c[3]}"><div class="k">${c[1]}</div><p>${esc(p.text)}</p>${reactBar('posts', p)}
       <footer><span><b class="by">— ${esc(p.name)}</b> · ${when(p.created_at)}</span>
       <button class="heart" data-h="${esc(p.id)}" aria-pressed="${on}" aria-label="Heart this note">${heartSvg}${p.hearts || ''}</button>
       ${canDel(p.id) ? `<button class="del" data-d="${esc(p.id)}">Remove</button>` : ''}</footer></article>`;
   }).join('');
 }
 $('wall').onclick = async e => {
+  const rx = e.target.closest('[data-re]'); if (rx) return onReact(rx, posts, renderWall);
   const h = e.target.closest('[data-h]'), d = e.target.closest('[data-d]');
   if (h) {
     const id = h.dataset.h, p = posts.find(x => x.id === id); if (!p) return;
@@ -181,7 +200,7 @@ $('gform').onsubmit = async e => {
 let memories = [], photo = null;
 if (DEMO) $('mstatus').textContent = demoNote;
 async function loadMemories() {
-  try { memories = await db.list('memories', 'id,name,caption,path,hearts,created_at', 'created_at'); renderMemories(); }
+  try { memories = await db.list('memories', 'id,name,caption,path,hearts,created_at,reactions', 'created_at'); renderMemories(); }
   catch (e) { if (!memories.length) $('gallery').innerHTML = '<div class="empty">Couldn\'t reach the album right now.</div>'; }
 }
 function renderMemories() {
@@ -190,13 +209,14 @@ function renderMemories() {
   $('gallery').innerHTML = memories.map(m => {
     const r = (hashNum(m.id) * 4 - 2).toFixed(2), on = hearted.has(m.id), url = db.photoUrl(m);
     return `<figure class="pol" style="--r:${r}deg;margin:0 0 26px"><img src="${esc(url)}" alt="${esc(m.caption || 'A memory from ' + m.name)}" loading="lazy">
-      ${m.caption ? `<p>${esc(m.caption)}</p>` : ''}
+      ${m.caption ? `<p>${esc(m.caption)}</p>` : ''}${reactBar('memories', m)}
       <footer><span><b class="by">${esc(m.name)}</b> · ${when(m.created_at)}</span>
       <button class="heart" data-mh="${esc(m.id)}" aria-pressed="${on}" aria-label="Heart this memory">${heartSvg}${m.hearts || ''}</button>
       ${canDel(m.id) ? `<button class="del" data-md="${esc(m.id)}">Remove</button>` : ''}</footer></figure>`;
   }).join('');
 }
 $('gallery').onclick = async e => {
+  const rx = e.target.closest('[data-re]'); if (rx) return onReact(rx, memories, renderMemories);
   const h = e.target.closest('[data-mh]'), d = e.target.closest('[data-md]');
   if (h) { const id = h.dataset.mh, m = memories.find(x => x.id === id); if (!m) return; const delta = hearted.has(id) ? -1 : 1; h.disabled = true;
     try { await db.heart('memories', id, delta); delta > 0 ? hearted.add(id) : hearted.delete(id); saveHearted(); m.hearts = Math.max(0, (m.hearts || 0) + delta); renderMemories(); } catch (err) { h.disabled = false; } }
@@ -389,17 +409,20 @@ $('pform').onsubmit = async e => {
 };
 
 /* ---------- games ---------- */
-let scores = [];
+let scores = [], allScores = [], lbGame = 'snow';
 async function loadScores() {
-  try { const rows = await db.list('scores', 'id,name,score,created_at', 'score'); const seen = new Set(); scores = rows.filter(r => { const k = r.name.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }); renderBoard(); } catch (e) {}
+  try { allScores = await db.list('scores', 'id,name,score,created_at,game', 'score'); renderBoard(); } catch (e) {}
 }
+$('lbtabs').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; showBoard(b.dataset.g); };
+function showBoard(g) { lbGame = g; $('lbtabs').querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x.dataset.g === g)); renderBoard(); }
 function renderBoard() {
+  const seen = new Set(); scores = allScores.filter(r => (r.game || 'snow') === lbGame).sort((a, b) => b.score - a.score).filter(r => { const k = r.name.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
   const top = scores.slice(0, 5);
   $('board').innerHTML = top.length ? top.map((s, i) => `<li><span>${i + 1}. ${esc(s.name)}</span><span>${Number(s.score) || 0}${adminKey && s.id ? ` <button class="del" data-sd="${esc(s.id)}">Remove</button>` : ''}</span></li>`).join('') : '<li><span>No scores yet. Set the first one.</span><span></span></li>';
 }
-async function saveScore(v) {
-  const name = store.get('cove-name', ''); if (!name || v <= 0) return;
-  try { await db.add('scores', { name, score: v }); await loadScores(); } catch (e) {}
+async function saveScore(v, game = 'snow') {
+  const name = store.get('cove-name', ''); if (!name || v <= 0) return false;
+  try { await db.add('scores', game === 'snow' ? { name, score: v } : { name, score: Math.min(2000, v), game }); await loadScores(); showBoard(game); return true; } catch (e) { return false; }
 }
 $('board').onclick = async e => { const d = e.target.closest('[data-sd]'); if (!d) return;
   if (!d.dataset.sure) { d.dataset.sure = 1; d.textContent = 'Sure?'; return; }
@@ -526,6 +549,7 @@ $('vform').onsubmit = async e => {
 function adminPage() {
   $('astate').textContent = adminKey ? 'Moderation is on for this device. A Remove button now shows on every note, photo, song, score and guestbook entry.' : 'Moderation is off on this device.';
   $('aoff').hidden = !adminKey;
+  loadStats();
 }
 $('aform').onsubmit = async e => {
   e.preventDefault(); const k = $('akey').value.trim(); if (!k) return;
@@ -589,6 +613,258 @@ $('aoff').onclick = () => { adminKey = ''; store.set('cove-admin', ''); $('astat
   addEventListener('resize', () => { if (document.body.classList.contains('xmas')) sizeFw(); });
   if (isXmas()) celebrate();
   else { const now = new Date(), mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now; if (mid < 2147483647) setTimeout(() => { if (isXmas()) { celebrate(); const c = $('count'); c.innerHTML = '<b>Merry Christmas</b>'; } }, mid + 500); }
+}
+
+/* ---------- daily hello for the visitor count ---------- */
+if (sb) { const today = new Date().toISOString().slice(0, 10); if (store.get('cove-ping', '') !== today) sb.rpc('ping', { token }).then(({ error }) => { if (!error) store.set('cove-ping', today); }); }
+
+/* ---------- who's here: live presence with glowing avatars on the logs ---------- */
+{
+  let people = [], room = null;
+  const me = () => (store.get('cove-name', '') || '').trim();
+  const initials = n => (n || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+  const hue = s => Math.round(hashNum(s) * 360);
+  const renderHere = () => {
+    const n = people.length;
+    $('here').hidden = n < 1;
+    $('hereText').textContent = n === 1 ? 'Just you by the fire right now' : `${n} people by the fire right now`;
+    $('seats').innerHTML = people.slice(0, 9).map((p, i) => `<div class="av${p.self ? ' me' : ''}" data-i="${i}" style="--h:${hue(p.key)}"><b>${esc(initials(p.name))}</b><span>${esc(p.self ? (p.name ? p.name + ' (you)' : 'You') : (p.name || 'A friend'))}</span></div>`).join('');
+  };
+  const placeSeats = () => {
+    requestAnimationFrame(placeSeats);
+    if (current !== 'home' || !window.coveScene || !window.coveScene.seats) return;
+    const pts = window.coveScene.seats(), els = $('seats').children;
+    for (let i = 0; i < els.length; i++) { const p = pts[i]; if (!p) continue; els[i].style.transform = `translate(${p.x}px,${p.y}px)`; els[i].style.opacity = p.ok ? 1 : 0; }
+  };
+  requestAnimationFrame(placeSeats);
+  if (sb && sb.channel) {
+    room = sb.channel('cove-fire', { config: { presence: { key: token } } });
+    room.on('presence', { event: 'sync' }, () => {
+      const st = room.presenceState();
+      people = Object.entries(st).map(([key, metas]) => ({ key, name: (metas[0] && metas[0].name) || '', self: key === token }));
+      people.sort((a, b) => (b.self - a.self) || a.key.localeCompare(b.key));
+      renderHere();
+    }).subscribe(status => { if (status === 'SUBSCRIBED') room.track({ name: me() }); });
+    const retrack = () => room && room.track({ name: me() });
+    nameFields.forEach(i => $(i).addEventListener('change', retrack));
+  } else { people = [{ key: token, name: me(), self: true }]; renderHere(); }
+}
+
+/* ---------- wishes jar ---------- */
+const OPEN_AT = new Date('2026-12-31T18:00:00Z');
+const myWishes = () => store.get('cove-wishes', []);
+let wishTimer = null;
+async function loadWishes() {
+  const open = Date.now() >= OPEN_AT;
+  let n = 0;
+  try { if (DEMO) n = local.list('wishes').length; else { const { data, error } = await sb.rpc('wish_count'); if (error) throw error; n = data || 0; } } catch (e) { n = myWishes().length; }
+  $('wcount').textContent = n;
+  $('jarStars').innerHTML = Array.from({ length: Math.min(n, 60) }, (_, i) => {
+    const r1 = hashNum('w' + i), r2 = hashNum('y' + i), x = 52 + r1 * 116, y = 236 - Math.floor(i / 7) * 13 - r2 * 8, c = ['#ffc46b', '#ffd6e0', '#c9f0d2', '#cfe3ff', '#fff3a8'][i % 5];
+    return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="16" height="11" rx="2" fill="${c}" transform="rotate(${(r2 * 70 - 35).toFixed(0)} ${(x + 8).toFixed(1)} ${(y + 5).toFixed(1)})" opacity=".92"/>`;
+  }).join('');
+  const tick = () => {
+    const ms = OPEN_AT - Date.now();
+    if (ms <= 0) { $('opens').innerHTML = '<b>The jar is open.</b> Read everyone\'s wishes below.'; return; }
+    const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60;
+    $('opens').innerHTML = `Opens on New Year's Eve<br><b>${d ? d + 'd ' : ''}${h}h ${m}m</b> to go`;
+    clearTimeout(wishTimer); if (current === 'wishes') wishTimer = setTimeout(tick, 30000);
+  };
+  tick();
+  const mineW = myWishes();
+  $('wmineHead').hidden = !mineW.length;
+  $('wmine').innerHTML = mineW.map(w => `<li><b>Sealed</b><span>${when(w.at)}</span><p>${esc(w.text)}</p><button class="del" data-wd="${esc(w.id)}">Take it back</button></li>`).join('');
+  $('wopen').hidden = !open;
+  if (open) {
+    try { const rows = await db.list('wishes', 'id,name,text,created_at', 'created_at');
+      $('wall2').innerHTML = rows.length ? rows.map(w => { const r = (hashNum(w.id) * 6 - 3).toFixed(2), c = ['#fff3a8', '#c9f0d2', '#ffd6e0', '#cfe3ff'][Math.floor(hashNum(w.name) * 4)];
+        return `<article class="pn" style="background:${c};--r:${r}deg;--pin:#c2384b"><div class="k">Wish for 2027</div><p>${esc(w.text)}</p><footer><span><b class="by">— ${esc(w.name)}</b></span>${canDel(w.id) ? `<button class="del" data-wd2="${esc(w.id)}">Remove</button>` : ''}</footer></article>`; }).join('') : '<div class="empty">No wishes were left in the jar.</div>';
+    } catch (e) { $('wall2').innerHTML = '<div class="empty">Couldn\'t open the jar right now.</div>'; }
+  }
+}
+$('wform').onsubmit = async e => {
+  e.preventDefault();
+  const name = $('wname').value.trim(), text = $('wtext').value.trim();
+  if (!name) { $('wstatus').textContent = 'Add your name so we know whose wish it is.'; $('wname').focus(); return; }
+  if (!text) { $('wtext').focus(); return; }
+  store.set('cove-name', name);
+  $('wsend').disabled = true; $('wstatus').textContent = 'Folding it up…';
+  try { const row = await db.add('wishes', { name, text, owner_token: token }); mine.add(row.id); saveMine();
+    store.set('cove-wishes', [{ id: row.id, text, at: new Date().toISOString() }].concat(myWishes()));
+    $('wtext').value = ''; $('wstatus').textContent = DEMO ? demoNote : 'In the jar. See you on New Year\'s Eve!';
+    const jar = document.querySelector('.jar'); jar.classList.remove('shake'); void jar.getBoundingClientRect(); jar.classList.add('shake');
+    await loadWishes();
+  } catch (err) { $('wstatus').textContent = 'That didn\'t save. Try again in a moment.'; }
+  $('wsend').disabled = false;
+};
+document.getElementById('page-wishes').addEventListener('click', async e => {
+  const d = e.target.closest('[data-wd],[data-wd2]'); if (!d) return;
+  if (!d.dataset.sure) { d.dataset.sure = 1; d.textContent = 'Remove for good?'; return; }
+  const id = d.dataset.wd || d.dataset.wd2;
+  try { await db.remove('wishes', id); mine.delete(id); saveMine(); store.set('cove-wishes', myWishes().filter(w => w.id !== id)); await loadWishes(); } catch (err) {}
+});
+
+/* ---------- Christmas trivia ---------- */
+const nmInput = () => `<input class="nm" maxlength="40" value="${esc(store.get('cove-name', ''))}" placeholder="Your name for the leaderboard" aria-label="Your name for the leaderboard">`;
+const takeName = box => { const i = box.querySelector('input.nm'); const v = i && i.value.trim(); if (v) { store.set('cove-name', v); nameFields.forEach(f => { $(f).value = v; }); } };
+document.querySelectorAll('.qstart input.nm').forEach(i => { i.value = savedName; });
+{
+  const Q = [
+    ['In "The Twelve Days of Christmas", what is given on the fifth day?', 'Five gold rings', 'Five calling birds', 'Five French hens', 'Five swans a-swimming'],
+    ['Which reindeer has a red nose?', 'Rudolph', 'Comet', 'Blitzen', 'Dasher'],
+    ['In what year was Mariah Carey\'s "All I Want for Christmas Is You" first released?', '1994', '1999', '1989', '2004'],
+    ['Where are the McCallisters flying when they leave Kevin behind in "Home Alone"?', 'Paris', 'London', 'Rome', 'Miami'],
+    ['Who composed the music for the ballet "The Nutcracker"?', 'Tchaikovsky', 'Mozart', 'Beethoven', 'Bach'],
+    ['How many reindeer pull Santa\'s sleigh in "A Visit from St. Nicholas", not counting Rudolph?', 'Eight', 'Six', 'Nine', 'Twelve'],
+    ['What is Scrooge\'s first name in "A Christmas Carol"?', 'Ebenezer', 'Jacob', 'Bob', 'Fezziwig'],
+    ['Pentatonix\'s "Carol of the Bells" comes from a folk chant from which country?', 'Ukraine', 'Germany', 'Ireland', 'Sweden'],
+    ['Which country gives London a Christmas tree for Trafalgar Square every year?', 'Norway', 'Canada', 'Finland', 'Denmark'],
+    ['How many sizes did the Grinch\'s heart grow?', 'Three', 'Two', 'Five', 'Ten'],
+    ['What is the name of the snowman in "Frozen"?', 'Olaf', 'Frosty', 'Sven', 'Kristoff'],
+    ['Which plant with bright red leaves is a Christmas favourite?', 'Poinsettia', 'Holly', 'Ivy', 'Amaryllis'],
+    ['In "Elf", what does Buddy pour on his spaghetti?', 'Maple syrup', 'Hot chocolate', 'Ketchup', 'Eggnog'],
+    ['On which date is Boxing Day?', 'December 26', 'December 24', 'December 31', 'January 6'],
+    ['What three gifts did the Wise Men bring?', 'Gold, frankincense and myrrh', 'Gold, silver and bronze', 'Myrrh, oil and bread', 'Gold, wine and spices'],
+    ['How do you say "Christmas" in Spanish?', 'Navidad', 'Noël', 'Natale', 'Weihnachten'],
+    ['Which song begins "Dashing through the snow"?', 'Jingle Bells', 'Sleigh Ride', 'Let It Snow!', 'Winter Wonderland'],
+    ['Which rice dish cooked in a tomato and pepper sauce is a Nigerian Christmas favourite?', 'Jollof rice', 'Paella', 'Biryani', 'Risotto'],
+    ['Which film has the line "Keep the change, ya filthy animal"?', 'Home Alone', 'Elf', 'The Grinch', 'Love Actually'],
+    ['According to the Bible, in which town was Jesus born?', 'Bethlehem', 'Nazareth', 'Jerusalem', 'Galilee'],
+    ['Which saint is Santa Claus based on?', 'Saint Nicholas', 'Saint Patrick', 'Saint Christopher', 'Saint Stephen'],
+    ['According to Guinness World Records, which is the best-selling single of all time?', '"White Christmas" by Bing Crosby', '"Last Christmas" by Wham!', '"Jingle Bell Rock" by Bobby Helms', '"Feliz Navidad" by José Feliciano'],
+    ['In Wham!\'s "Last Christmas", what did the singer give away?', 'My heart', 'A ring', 'A gift', 'My love letter'],
+    ['On which album is Sia\'s "Snowman"?', 'Everyday Is Christmas', 'This Is Acting', 'Music', '1000 Forms of Fear'],
+    ['What colour are mistletoe berries?', 'White', 'Red', 'Purple', 'Black'],
+    ['Who sings "Santa Tell Me"?', 'Ariana Grande', 'Kelly Clarkson', 'Sabrina Carpenter', 'Dua Lipa'],
+    ['In "Frosty the Snowman", what are Frosty\'s eyes made of?', 'Coal', 'Buttons', 'Stones', 'Raisins'],
+    ['Which country started the tradition of decorated Christmas trees in homes?', 'Germany', 'England', 'Italy', 'Russia'],
+    ['Which character tries to steal Christmas from Whoville?', 'The Grinch', 'Scrooge', 'Jack Frost', 'Krampus'],
+    ['What do people traditionally do when they meet under the mistletoe?', 'Kiss', 'Sing', 'Swap gifts', 'Make a wish']
+  ];
+  let qs = [], qi = 0, qsc = 0, qt = 0, qTimer = null, qLock = false;
+  const box = $('quiz');
+  const show = () => {
+    const q = qs[qi]; qLock = false; qt = 15;
+    const opts = q.slice(1).map((t, i) => ({ t, ok: i === 0 })).sort(() => Math.random() - 0.5);
+    box.innerHTML = `<div class="qbar"><i style="animation-duration:15s"></i></div><div class="qn">Question ${qi + 1} of ${qs.length}</div><h4>${esc(q[0])}</h4><div class="opts">${opts.map(o => `<button type="button" data-ok="${o.ok ? 1 : 0}">${esc(o.t)}</button>`).join('')}</div>`;
+    clearInterval(qTimer); qTimer = setInterval(() => { qt--; $('qinfo').textContent = qt + 's'; if (qt <= 0) answer(null); }, 1000); $('qinfo').textContent = '15s';
+  };
+  const answer = b => {
+    if (qLock) return; qLock = true; clearInterval(qTimer);
+    box.querySelectorAll('.opts button').forEach(x => { x.disabled = true; if (x.dataset.ok === '1') x.classList.add('right'); });
+    const qb = box.querySelector('.qbar i'); if (qb) qb.style.animationPlayState = 'paused';
+    if (b && b.dataset.ok === '1') { qsc += 10 + Math.max(0, qt) * 2; } else if (b) b.classList.add('wrong');
+    $('qscore').textContent = 'Score ' + qsc;
+    setTimeout(() => { qi++; qi < qs.length ? show() : done(); }, 1300);
+  };
+  const done = async () => {
+    $('qinfo').textContent = '';
+    const best = store.get('cove-trivia-best', 0); if (qsc > best) store.set('cove-trivia-best', qsc);
+    box.innerHTML = `<div class="qstart"><h4>${qsc} points</h4><p>${qsc > best ? 'A new personal best!' : 'Your best is ' + best + '.'}</p>${nmInput()}<button class="btn" id="qgo">Play again</button></div>`;
+    saveScore(qsc, 'trivia');
+  };
+  box.addEventListener('click', e => { if (e.target.id === 'qgo') { takeName(box); qs = Q.slice().sort(() => Math.random() - 0.5).slice(0, 10); qi = 0; qsc = 0; $('qscore').textContent = 'Score 0'; show(); return; } const b = e.target.closest('.opts button'); if (b) answer(b); });
+}
+
+/* ---------- unscramble ---------- */
+{
+  const WORDS = ['SNOWMAN', 'REINDEER', 'MISTLETOE', 'CHIMNEY', 'STOCKING', 'ORNAMENT', 'TINSEL', 'SLEIGH', 'CANDLE', 'GINGERBREAD', 'CAROL', 'PRESENT', 'FROSTY', 'WREATH', 'NUTCRACKER', 'ANGEL', 'BELLS', 'COCOA', 'HOLLY', 'JINGLE', 'ELVES', 'CHESTNUT', 'SNOWFLAKE', 'EGGNOG', 'MANGER', 'BETHLEHEM', 'FIREPLACE', 'LANTERN', 'BLIZZARD', 'TURKEY', 'COOKIES', 'SANTA', 'GIFTS', 'TREE', 'STAR', 'JOLLOF', 'CANDY', 'WINTER', 'MITTENS', 'SCARF'];
+  let pool = [], word = '', wsc = 0, left = 0, wTimer = null, wrun = false;
+  const box = $('words');
+  const jumble = w => { let j; do { j = w.split('').sort(() => Math.random() - 0.5).join(''); } while (j === w && w.length > 1); return j; };
+  const nextWord = () => {
+    word = pool.pop() || WORDS[Math.random() * WORDS.length | 0];
+    box.innerHTML = `<div class="tiles2">${jumble(word).split('').map(c => `<span>${c}</span>`).join('')}</div><form id="wf" class="wrow"><label class="sr" for="wguess">Your answer</label><input id="wguess" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Type the word"><button class="btn" type="submit">Go</button><button class="btn ghost" type="button" id="wskip">Skip</button></form><div class="note" id="wfb"></div>`;
+    $('wguess').focus();
+  };
+  const end = () => {
+    wrun = false; clearInterval(wTimer); $('wtime').textContent = '';
+    const best = store.get('cove-words-best', 0); if (wsc > best) store.set('cove-words-best', wsc);
+    box.innerHTML = `<div class="qstart"><h4>${wsc} points</h4><p>The last word was <b>${word}</b>. ${wsc > best ? 'A new personal best!' : 'Your best is ' + best + '.'}</p>${nmInput()}<button class="btn" id="wgo">Play again</button></div>`;
+    saveScore(wsc, 'words');
+  };
+  box.addEventListener('click', e => {
+    if (e.target.id === 'wgo') { takeName(box); pool = WORDS.slice().sort(() => Math.random() - 0.5); wsc = 0; left = 60; wrun = true; $('wscore').textContent = 'Score 0'; $('wtime').textContent = '60s'; nextWord();
+      clearInterval(wTimer); wTimer = setInterval(() => { left--; $('wtime').textContent = left + 's'; if (left <= 0) end(); }, 1000); }
+    if (e.target.id === 'wskip' && wrun) { $('wfb').textContent = 'It was ' + word + '.'; setTimeout(() => wrun && nextWord(), 700); }
+  });
+  box.addEventListener('submit', e => {
+    e.preventDefault(); if (!wrun) return;
+    const g = $('wguess').value.trim().toUpperCase().replace(/[^A-Z]/g, '');
+    if (g === word) { wsc += word.length * 10; $('wscore').textContent = 'Score ' + wsc; box.querySelector('.tiles2').classList.add('ok'); setTimeout(() => wrun && nextWord(), 450); }
+    else { $('wfb').textContent = 'Not quite. Try again or skip.'; $('wguess').select(); }
+  });
+}
+
+/* ---------- send a card ---------- */
+let drawCard = () => {};
+{
+  const cv = $('cardcv'), x = cv.getContext('2d'), W = 1080, H = 1350;
+  let style = 'fire', bg = null;
+  const og = new Image(); og.src = 'card-bg.jpg'; og.onload = () => { bg = og; drawCard(); };
+  $('cto').value = ''; $('cfrom').value = savedName;
+  const wrap = (t, maxW) => { const words = t.split(/\s+/), lines = []; let l = ''; for (const w of words) { const tt = l ? l + ' ' + w : w; if (x.measureText(tt).width > maxW && l) { lines.push(l); l = w; } else l = tt; } if (l) lines.push(l); return lines; };
+  const rng = seed => { let t = hashNum(seed) * 4294967295 >>> 0; return () => { t = t + 0x6D2B79F5 >>> 0; let r = Math.imul(t ^ t >>> 15, 1 | t); r = r + Math.imul(r ^ r >>> 7, 61 | r) ^ r; return ((r ^ r >>> 14) >>> 0) / 4294967296; }; };
+  const snow = (n, seed) => { const R = rng(seed); x.fillStyle = '#fff'; for (let i = 0; i < n; i++) { const a = R(), b = R(), r = 1.5 + R() * 4; x.globalAlpha = 0.35 + a * 0.5; x.beginPath(); x.arc(a * W, b * H, r, 0, 6.283); x.fill(); } x.globalAlpha = 1; };
+  drawCard = async () => {
+    try { await Promise.all([document.fonts.load('80px "DM Serif Display"'), document.fonts.load('60px Caveat'), document.fonts.load('40px Inter')]); } catch (e) {}
+    const to = $('cto').value.trim(), msg = $('cmsg').value.trim(), from = $('cfrom').value.trim();
+    let ink = '#fff', accent = '#ffc46b';
+    if (style === 'fire') {
+      x.fillStyle = '#0a1220'; x.fillRect(0, 0, W, H);
+      if (bg) { const k = Math.max(W / bg.width, H * 0.66 / bg.height), w = bg.width * k; x.drawImage(bg, (W - w) / 2, 0, w, bg.height * k); }
+      const g = x.createLinearGradient(0, H * 0.35, 0, H * 0.66); g.addColorStop(0, 'rgba(10,18,32,0)'); g.addColorStop(1, '#0a1220'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+      snow(120, 'f');
+    } else if (style === 'snow') {
+      const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0d1b38'); g.addColorStop(1, '#3a5a8c'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+      x.fillStyle = '#eef4fb'; x.beginPath(); x.moveTo(0, H * 0.86); x.quadraticCurveTo(W * 0.3, H * 0.8, W * 0.55, H * 0.85); x.quadraticCurveTo(W * 0.8, H * 0.9, W, H * 0.83); x.lineTo(W, H); x.lineTo(0, H); x.fill();
+      x.fillStyle = '#16305a'; [[150, 0.86, 170], [930, 0.84, 210], [800, 0.86, 120]].forEach(([tx, ty, th]) => { for (let k = 0; k < 3; k++) { const yy = H * ty - th * (0.3 + k * 0.32); x.beginPath(); x.moveTo(tx, yy - th * 0.45); x.lineTo(tx - th * (0.5 - k * 0.1), yy + th * 0.15); x.lineTo(tx + th * (0.5 - k * 0.1), yy + th * 0.15); x.fill(); } });
+      x.fillStyle = '#fff8dc'; x.beginPath(); x.arc(860, 200, 70, 0, 6.283); x.fill();
+      snow(260, 's'); accent = '#ffe7a3';
+    } else {
+      const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#0f3d2e'); g.addColorStop(1, '#06241a'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+      x.strokeStyle = '#d9b25f'; x.lineWidth = 6; x.strokeRect(40, 40, W - 80, H - 80); x.lineWidth = 2; x.strokeRect(58, 58, W - 116, H - 116);
+      x.fillStyle = '#d9b25f'; const R = rng('gold'); for (let i = 0; i < 26; i++) { const a = R(), b = R(); x.globalAlpha = 0.25 + a * 0.4; x.beginPath(); x.arc(90 + a * (W - 180), 90 + b * 420, 2 + a * 5, 0, 6.283); x.fill(); } x.globalAlpha = 1;
+      x.save(); x.translate(W / 2, 250); x.fillStyle = '#d9b25f'; x.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 30 : 74; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.fill(); x.restore();
+      accent = '#e8c77a';
+    }
+    x.textAlign = 'center';
+    x.fillStyle = accent; x.font = '600 34px Inter, sans-serif'; x.fillText(to ? 'DEAR ' + to.toUpperCase() : 'SEASON\'S GREETINGS', W / 2, H * 0.58);
+    x.fillStyle = ink; x.font = '124px "DM Serif Display", Georgia, serif'; x.fillText('Merry Christmas', W / 2, H * 0.58 + 140);
+    x.font = '46px Caveat, cursive'; x.fillStyle = 'rgba(255,255,255,.92)';
+    const lines = wrap(msg, W - 220).slice(0, 5); lines.forEach((l, i) => x.fillText(l, W / 2, H * 0.58 + 230 + i * 56));
+    if (from) { x.fillStyle = accent; x.font = '700 54px Caveat, cursive'; x.fillText('— ' + from, W / 2, H * 0.58 + 250 + lines.length * 56 + 30); }
+    x.fillStyle = 'rgba(255,255,255,.45)'; x.font = '500 24px Inter, sans-serif'; x.fillText("Made in Caleb's Cove", W / 2, H - 70);
+  };
+  ['cto', 'cmsg', 'cfrom'].forEach(i => $(i).addEventListener('input', () => drawCard()));
+  $('cstyle').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; style = b.dataset.s; $('cstyle').querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === b)); drawCard(); };
+  const blob = () => new Promise(r => cv.toBlob(r, 'image/png'));
+  const site = location.origin + location.pathname;
+  const fname = () => 'christmas-card' + ($('cto').value.trim() ? '-for-' + $('cto').value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') : '') + '.png';
+  $('csave').onclick = async () => { await drawCard(); const b = await blob(); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = fname(); a.click(); $('cstatus').textContent = 'Saved. You can send the picture from your photos or downloads.'; };
+  $('cshare').onclick = async () => {
+    await drawCard(); const b = await blob(), file = new File([b], fname(), { type: 'image/png' });
+    const text = `${$('cto').value.trim() ? 'For ' + $('cto').value.trim() + ': ' : ''}a Christmas card from ${$('cfrom').value.trim() || 'me'} 🎄 Come sit by the fire: ${site}`;
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], text }); $('cstatus').textContent = 'Sent!'; return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = fname(); a.click();
+    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+    $('cstatus').textContent = 'The card picture was saved. Attach it in the WhatsApp chat that just opened.';
+  };
+}
+
+/* ---------- host stats ---------- */
+async function loadStats() {
+  $('astats').hidden = !adminKey; if (!adminKey || DEMO) return;
+  try { const { data, error } = await sb.rpc('cove_stats', { k: adminKey }); if (error || !data) throw error;
+    const t = [['visitors', 'people have visited'], ['today', 'visited today'], ['week', 'this week'], ['notes', 'notes pinned'], ['memories', 'photos shared'], ['guests', 'guestbook signatures'], ['countries', 'countries'], ['wishes', 'wishes in the jar'], ['games', 'games played'], ['songs', 'songs added'], ['hearts', 'hearts given']];
+    $('atiles').innerHTML = t.map(([k, l]) => `<div class="tile"><b>${Number(data[k]) || 0}</b><span>${l}</span></div>`).join('');
+    const days = []; for (let i = 13; i >= 0; i--) { const d = new Date(Date.now() - i * 864e5); days.push(d.toISOString().slice(0, 10)); }
+    const map = {}; (data.daily || []).forEach(r => { map[String(r.day).slice(0, 10)] = r.n; });
+    const mx = Math.max(1, ...days.map(d => map[d] || 0));
+    $('abars').innerHTML = days.map(d => { const n = map[d] || 0; return `<div class="bar" title="${d}: ${n}"><i style="height:${Math.round(n / mx * 100)}%"></i><b>${n || ''}</b><span>${new Date(d + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric' })}</span></div>`; }).join('');
+  } catch (e) { $('atiles').innerHTML = '<div class="note">Stats need the latest Supabase upgrade.</div>'; }
 }
 
 route();
