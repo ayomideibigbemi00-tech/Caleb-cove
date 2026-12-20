@@ -70,9 +70,10 @@ const db = {
     const { error } = await sb.rpc('react', { kind: t, p: id, emoji, delta }); if (error) throw error;
   },
   async upload(blob) {
-    const path = 'm/' + uuid() + '.jpg';
+    const type = blob.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
+    const path = 'm/' + uuid() + (type === 'image/webp' ? '.webp' : '.jpg');
     if (DEMO) return { path, url: URL.createObjectURL(blob) };
-    const { error } = await sb.storage.from('memories').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+    const { error } = await sb.storage.from('memories').upload(path, blob, { contentType: type, upsert: false, cacheControl: '31536000' });
     if (error) throw error; return { path };
   },
   photoUrl(row) { return DEMO ? row.url : sb.storage.from('memories').getPublicUrl(row.path).data.publicUrl; }
@@ -223,14 +224,21 @@ $('gallery').onclick = async e => {
   if (d) { if (!d.dataset.sure) { d.dataset.sure = 1; d.textContent = 'Remove for good?'; return; }
     try { await db.remove('memories', d.dataset.md); mine.delete(d.dataset.md); saveMine(); memories = memories.filter(m => m.id !== d.dataset.md); renderMemories(); } catch (err) {} }
 };
+// Make photos lighter without cropping: keep the whole picture and its shape, cap the long edge at 2000px,
+// and save as WebP (or JPEG where WebP isn't supported) at high quality. Small photos are kept as they are.
 async function shrink(file) {
-  const bmp = await createImageBitmap(file).catch(() => null);
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => createImageBitmap(file).catch(() => null));
   let img = bmp;
   if (!img) { img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); }); }
-  const w = img.width, h = img.height, k = Math.min(1, 1600 / Math.max(w, h));
+  const w = img.width, h = img.height, k = Math.min(1, 2000 / Math.max(w, h));
+  if (k === 1 && /^image\/(jpeg|webp)$/.test(file.type) && file.size < 900 * 1024) return file;
   const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  return await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height);
+  const enc = (type, q) => new Promise(r => c.toBlob(r, type, q));
+  let out = await enc('image/webp', 0.86);
+  if (!out || out.type !== 'image/webp') out = await enc('image/jpeg', 0.88);
+  if (out.size > 4.8 * 1024 * 1024) out = await enc('image/jpeg', 0.8);
+  return out;
 }
 async function pick(file) {
   if (!file) return;
