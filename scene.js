@@ -4,7 +4,7 @@ import { EffectComposer } from './lib/postprocessing/EffectComposer.js';
 import { RenderPass } from './lib/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './lib/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from './lib/postprocessing/OutputPass.js';
-import { Pip } from './pip.js?v=19';
+import { Pip } from './pip.js?v=20';
 
 // Small seeded random so the scene looks the same on every visit
 let seed = 11;

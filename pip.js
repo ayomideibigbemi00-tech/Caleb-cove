@@ -133,7 +133,8 @@ export class Pip {
     if (this.engaged) return;
     this.stay -= dt; if (this.stay > 0) return;
     if (this.out > 1 || this.spot === 'fire' || (this.out && Math.random() < .35)) { this.out = 0; return this.goHome(); }
-    const spots = [[.08, 2.12, 'fire'], [-1.35, 2.3, 'moon'], [-1.95, 2.2, 'fire2']].filter(s => s[2] !== this.spot && !(this.out && s[2] === 'fire')); // the stump is between the two sides, so Pip goes by way of home this.out++; this.walk(...spots[Math.floor(Math.random() * spots.length)]);
+    // the stump is between the two sides of the fire, so Pip changes sides by way of home
+    const spots = [[.08, 2.12, 'fire'], [-1.35, 2.3, 'moon'], [-1.95, 2.2, 'fire2']].filter(s => s[2] !== this.spot && !(this.out && s[2] === 'fire')); this.out++; this.walk(...spots[Math.floor(Math.random() * spots.length)]);
   }
   arrived() {
     this.path = [];
