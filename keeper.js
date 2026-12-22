@@ -206,6 +206,7 @@ async function hear(t) {
   if (DANGER.test(t)) { flow = null; tell('i\'m really glad you told me. that\'s too heavy to hold alone, and i\'m only a character on a website. please talk to someone now: a person you trust, a helpline, or emergency services if you\'re in danger.', 'sad'); return chips('help'); }
   if (C.BAD.test(t)) { tell('not by the fire, please. try that again, kinder.', 'deadpan', { act: 'shake' }); return; }
   if (flow === 'name') {
+    if (/^\s*(i('d| would) )?(rather|prefer) not\b|^\s*(no thanks|no thank you|not telling|never ?mind|nah|anonymous)\b/i.test(t)) { flow = null; tell('that\'s fine. you can still sit here.', 'happy', { act: 'nod' }); return chips('grateful', 'tour', 'song'); }
     const n = t.replace(/^\s*(hi|hey|hello)[,.! ]+/i, '').replace(/^(my name('s| is)|i'?m|i am|it'?s|call me|you can call me|they call me)\s+/i, '').replace(/[.!]+$/, '').trim();
     if (n && n.length <= 30 && n.split(/\s+/).length <= 3 && !/\?/.test(t) && !/^(no|nope|why|what|who|hi|hey|hello|nothing|skip)$/i.test(n)) {
       C.setName(n); flow = 'grateful'; tell(`${n}. good name. i'll remember it. so, ${n}, what are you grateful for today?`, 'happy', { act: 'nod' }); return chips('nograte', 'tour');
