@@ -353,7 +353,7 @@ export function startScene(canvas, opts = {}) {
   // ---------- Pip, the keeper ----------
   const PIP = new THREE.Vector3(1.42, 0, -1.02); PIP.y = groundH(PIP.x, PIP.z);
   const pip = new Pip({ x: PIP.x, y: PIP.y, z: PIP.z, barkMat: logMat, ringMat, snowMat, glowTex: glow.material.map });
-  scene.add(pip.root);
+  scene.add(pip.root); pip.roam = !reduced; pip.onSpot = s => dispatchEvent(new CustomEvent('cove:pipspot', { detail: s }));
 
   // ---------- post ----------
   const composer = new EffectComposer(renderer);
@@ -412,21 +412,25 @@ export function startScene(canvas, opts = {}) {
     if (f === 0) { controls.enabled = true; controls.update(); }
     return true;
   }
+  const spotY = () => pip.pos.distanceTo(pip.home) < 0.3 ? 0.92 : 0.74;
   function focus(on) {
+    const P = pip.pos;
     if (on && fTo === 0) {
+      if (pip.path.length) { const d = pip.pos.distanceTo(pip.home); pip.path = []; if (d < 0.6) pip.pos.copy(pip.home); pip.spot = d < 0.6 ? 'home' : 'path'; }
       if (f === 0) { wide.copy(camera.position); wideTarget.copy(controls.target); }
-      const a = Math.atan2(wide.x - PIP.x, wide.z - PIP.z), out = Math.atan2(PIP.x, PIP.z), d = Math.atan2(Math.sin(out - a), Math.cos(out - a));
+      const a = Math.atan2(wide.x - P.x, wide.z - P.z), out = Math.atan2(P.x, P.z), d = Math.atan2(Math.sin(out - a), Math.cos(out - a));
       const b = Math.abs(d) > 1.7 ? out - Math.sign(d) * 1.1 : a, R = canvas.clientWidth / canvas.clientHeight < 0.9 ? 5.3 : 5.6; // never look at Pip through the flames
-      closeTarget.set(PIP.x, PIP.y + 0.92, PIP.z); close.set(PIP.x + Math.sin(b) * R, PIP.y + 1.55, PIP.z + Math.cos(b) * R);
+      closeTarget.set(P.x, PIP.y + spotY(), P.z); close.set(P.x + Math.sin(b) * R, PIP.y + 0.63 + spotY(), P.z + Math.cos(b) * R);
       controls.enabled = false;
     }
+    if (!on) pip.stay = 7;
     fTo = on ? 1 : 0; pip.engaged = on ? 1 : 0;
     if (reduced) { moveFocus(9); snap(); }
   }
   const snap = () => { for (let i = 0; i < 6; i++) pip.step(0.25, camera); composer.render(); };
   // tapping Pip starts a chat
   const ray = new THREE.Raycaster(), at = new THREE.Vector2(); let downAt = null, hoverT = 0;
-  const overPip = e => { const r = canvas.getBoundingClientRect(); at.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); ray.setFromCamera(at, camera); const p = pip.root.position; return ray.ray.distanceSqToPoint(new THREE.Vector3(p.x, p.y + 0.85, p.z)) < 0.36; };
+  const overPip = e => { const r = canvas.getBoundingClientRect(); at.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); ray.setFromCamera(at, camera); return ray.ray.distanceSqToPoint(new THREE.Vector3(pip.pos.x, PIP.y + spotY() - 0.07, pip.pos.z)) < 0.36; };
   canvas.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
   canvas.addEventListener('pointerup', e => { if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 8 && overPip(e)) dispatchEvent(new Event('cove:pip')); downAt = null; });
   canvas.addEventListener('pointermove', e => {
@@ -504,7 +508,7 @@ export function startScene(canvas, opts = {}) {
     },
     quality() { return ['low', 'medium', 'high'][tier]; },
     pip: {
-      focus, mood(m) { pip.setMood(m); if (reduced) snap(); }, say(s) { if (!reduced) pip.say(s); }, play(n) { if (!reduced) pip.play(n); },
+      it: pip, focus, mood(m) { pip.setMood(m); if (reduced) snap(); }, say(s) { if (!reduced) pip.say(s); }, play(n) { if (!reduced) pip.play(n); },
       flare() { if (party) return; party = 1; setTimeout(() => { party = 0; }, 1600); },
       // screen position of the top of Pip's hood
       point() { const v = pip.headPoint().project(camera); return { x: (v.x + 1) / 2 * canvas.clientWidth, y: (1 - v.y) / 2 * canvas.clientHeight, ok: v.z < 1 && Math.abs(v.x) < 1 && v.y > -1 }; }

@@ -402,3 +402,11 @@ body.pipping .lanterns{opacity:.35}
 @media(max-width:700px){.pipbub{font-size:16px;padding:10px 14px;max-width:min(270px,calc(100vw - 24px))}.pipbar{gap:8px;bottom:calc(var(--dock) + 22px + env(safe-area-inset-bottom))}#pipChips{gap:6px}#pipChips .chip{padding:8px 13px;font-size:14px}}
 @media(max-height:720px){.pipnote{padding:10px 14px;gap:7px}.pipnote label{font-size:13px}.pipnote textarea{min-height:62px;font-size:21px}.pipnote .chip{min-height:36px;padding:4px 10px;font-size:13px}.pipnote .btn{min-height:44px;padding:8px 18px}}
 @media(max-width:400px){.pipform .btn{padding:10px 16px}}
+/* Pip's string of lights: one for each part of the Cove, lit when you've used it */
+.piptrail{display:flex;align-items:center;gap:9px;background:rgba(6,10,20,.6);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;color:var(--ink)}
+.piptrail i{width:9px;height:12px;border-radius:50% 50% 50% 50%/40% 40% 60% 60%;background:#3a4a63}
+.piptrail i.on{background:var(--gold);box-shadow:0 0 9px 2px rgba(255,170,70,.65)}
+.piptrail i.on:nth-of-type(3n){background:#ff7d6b;box-shadow:0 0 9px 2px rgba(255,100,80,.6)}
+.piptrail i.on:nth-of-type(3n+1){background:#7fdca4;box-shadow:0 0 9px 2px rgba(90,220,150,.55)}
+.pipnote:not([hidden])~.piptrail{display:none}
+@media(max-width:400px){.piptrail{gap:7px;padding:5px 12px}}

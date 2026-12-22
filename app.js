@@ -43,6 +43,10 @@ const local = {
   patch(t, id, f) { const rows = local.list(t); const r = rows.find(x => x.id === id); if (r) f(r); store.set('cove-demo-' + t, rows); },
   del(t, id) { store.set('cove-demo-' + t, local.list(t).filter(x => x.id !== id)); }
 };
+/* ---------- which parts of the Cove this visitor has used (kept on this device, for Pip) ---------- */
+const used = store.get('cove-used', {});
+const use = k => { if (used[k]) return; used[k] = Date.now(); store.set('cove-used', used); dispatchEvent(new CustomEvent('cove:used', { detail: k })); };
+const usedBy = t => { const k = { posts: 'note', memories: 'memories', visits: 'guestbook', wishes: 'wishes', lanterns: 'lantern', scores: 'games', songs: 'music' }[t]; if (k) use(k); };
 const db = {
   async list(t, cols, order) {
     if (DEMO) return order === 'score' ? local.list(t).sort((a, b) => b.score - a.score) : local.list(t);
@@ -52,11 +56,11 @@ const db = {
   },
   async add(t, row) {
     guard(t, row);
-    if (DEMO) return local.add(t, row);
+    if (DEMO) { usedBy(t); return local.add(t, row); }
     // Wishes stay sealed until New Year's Eve, so the database won't hand the new row back: just insert it.
     const { data, error } = t === 'wishes' ? await sb.from(t).insert(row).then(r => ({ data: { id: null }, error: r.error })) : await sb.from(t).insert(row).select('id').single();
     if (error) { const m = String(error.message || ''); if (/keep it kind/.test(m)) toast(KIND); else if (/slow down/.test(m)) toast(SLOW); throw error; }
-    recent.push([t, Date.now()]); return data;
+    recent.push([t, Date.now()]); usedBy(t); return data;
   },
   async heart(t, id, delta) {
     if (DEMO) return local.patch(t, id, r => { r.hearts = Math.max(0, (r.hearts || 0) + delta); });
@@ -112,6 +116,7 @@ function route() {
   window.scrollTo(0, 0);
   navState();
   const sc = window.coveScene; if (sc) page === 'home' ? sc.resume() : sc.pause();
+  if (page === 'letter') use('letter');
   if (page === 'wall') loadWall();
   if (page === 'memories') loadMemories();
   if (page === 'games') { loadScores(); requestAnimationFrame(sizeGame); }
@@ -334,6 +339,7 @@ window.onYouTubeIframeAPIReady = () => {
 { const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s); }
 
 function setPlaying(v) {
+  if (v) use('music');
   playing = v; $('dIcon').innerHTML = v ? PAUSE : PLAY; $('dPlay').setAttribute('aria-label', v ? 'Pause' : 'Play');
   document.querySelectorAll('.hit').forEach(b => { const on = b.dataset.list === queue.name && +b.dataset.i === qi; b.classList.toggle('on', on); b.querySelector('.pl').innerHTML = '<svg viewBox="0 0 24 24">' + (on && v ? PAUSE : PLAY) + '</svg>'; });
 }
@@ -1090,7 +1096,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelecto
     draw(now);
   };
   const verdict = () => {
-    done = true; holding = false;
+    done = true; holding = false; use('mallow');
     const t = toast, score = fireOn ? 5 : Math.max(0, Math.round(100 - Math.abs(t - 0.64) * 260));
     const best = store.get('cove-mallow-best', 0); if (score > best) store.set('cove-mallow-best', score);
     const msg = fireOn ? 'Charcoal. Crunchy, at least.' : t < 0.25 ? 'Barely warm. Basically raw!' : t < 0.5 ? 'Lightly toasted. Not bad.' : t <= 0.75 ? 'Golden brown. Perfection.' : 'A bit burnt, but still gooey inside.';
@@ -1149,9 +1155,18 @@ $('areset').onclick = async () => {
   try { const { data, error } = await sb.rpc('admin_reset_visitors', { k: adminKey }); if (error || !data) throw error; store.set('cove-ping', ''); $('aresetNote').textContent = 'Visitor count reset.'; loadStats(); }
   catch (e) { $('aresetNote').textContent = 'Couldn\'t reset. Run the latest Supabase file first.'; }
 };
+$('page-games').addEventListener('click', e => { if (e.target.closest('button,canvas') && !e.target.closest('#lbtabs')) use('games'); });
+$('page-card').addEventListener('click', e => { if (e.target.closest('#cshare,#csave,#sWa,#sIg,#sSc,#sX,#sFb,#sTg,#sMail')) use('card'); });
+// Once per device: recognise what someone already did before Pip arrived.
+if (!store.get('cove-used-seeded', false)) (async () => {
+  if (myWishes().length) use('wishes'); if (store.get('cove-mallow-best', 0)) use('mallow'); if (store.get('cove-mem-best', 0)) use('games'); if (voted.size) use('music');
+  const ids = [...mine].filter(Boolean).slice(-100);
+  if (!DEMO && ids.length) for (const t of ['posts', 'memories', 'visits', 'lanterns']) { const { data, error } = await sb.from(t).select('id').in('id', ids).limit(1); if (error) return; if (data.length) usedBy(t); }
+  store.set('cove-used-seeded', true);
+})().catch(() => {});
 /* ---------- what Pip may do on the site ---------- */
 window.cove = {
-  store, BAD, KIND, DEMO, setName: v => window.coveName(v),
+  store, BAD, KIND, DEMO, used, setName: v => window.coveName(v),
   page: () => current, go: p => { location.hash = p === 'home' ? '#/' : '#/' + p; },
   notes: async () => { posts = await db.list('posts', 'id,name,cat,text,hearts,created_at,reactions', 'created_at'); return posts; },
   isMine: id => mine.has(id),

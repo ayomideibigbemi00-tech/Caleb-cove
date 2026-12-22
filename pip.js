@@ -113,12 +113,34 @@ export class Pip {
     this.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, opacity: .35, depthWrite: false, blending: THREE.AdditiveBlending })); this.halo.scale.setScalar(.9); this.halo.position.y = -.26; this.lamp.add(this.halo);
     this.light = new THREE.PointLight(0xffb066, 1.1, 5, 2); this.light.position.set(.2, 1.25, 1.0); this.fig.add(this.light);
 
+    // walking: positions are in world units, on the snow around the fire
+    this.k = scale; this.home = V(x, 0, z); this.pos = V(x, 0, z); this.path = []; this.pace = 0; this.spot = null; this.stay = 14; this.roam = true; this.out = 0;
     this.t = 0; this.bodyYaw = .32; this.mood = 'neutral'; this.m = { ...MOODS.neutral }; this.blink = 2; this.talk = 0;
     this.look = [0, 0]; this.act = null; this.lag = 0; this.engaged = 0; this.glance = 9; this.atCam = true; this.camPos = V(0, 1, 5); this.ptr = [0, 0]; this.lArm = V(-.4, -1, .5);
   }
   setMood(m) { if (MOODS[m]) this.mood = m; }
   say(seconds) { this.talk = seconds; }
   play(name) { this.act = { name, t: 0, dur: { wave: 2, dance: 3.4, nod: 1.2, shake: 1.2, hop: .9, tend: 2.2 }[name] || 1.4 }; }
+  // Walk around the fire (never through it) to an angle and distance from its centre.
+  walk(a, r, spot) {
+    const a0 = Math.atan2(this.pos.z, this.pos.x), r0 = Math.hypot(this.pos.x, this.pos.z), d = wrap(a - a0), n = Math.max(2, Math.ceil(Math.abs(d) / .16));
+    this.path = []; for (let i = 1; i <= n; i++) { const u = i / n, rr = lerp(r0, r, u); this.path.push(V(Math.cos(a0 + d * u) * rr, 0, Math.sin(a0 + d * u) * rr)); }
+    this.spot = spot;
+  }
+  goHome() { this.walk(Math.atan2(this.home.z, this.home.x), Math.hypot(this.home.x, this.home.z), 'home'); }
+  wander(dt) {
+    if (!this.roam || this.path.length || this.act) return;
+    if (this.engaged) return;
+    this.stay -= dt; if (this.stay > 0) return;
+    if (this.out > 1 || this.spot === 'fire' || (this.out && Math.random() < .35)) { this.out = 0; return this.goHome(); }
+    const spots = [[.08, 2.12, 'fire'], [-1.35, 2.3, 'moon'], [-1.95, 2.2, 'fire2']].filter(s => s[2] !== this.spot && !(this.out && s[2] === 'fire')); // the stump is between the two sides, so Pip goes by way of home this.out++; this.walk(...spots[Math.floor(Math.random() * spots.length)]);
+  }
+  arrived() {
+    this.path = [];
+    if (this.spot === 'home') this.stay = 20 + Math.random() * 14;
+    else { this.stay = 6 + Math.random() * 4; if (this.spot !== 'moon') this.play('tend'); }
+    this.onSpot?.(this.spot);
+  }
   headPoint(v = V(0, 0, 0)) { return this.head.localToWorld(v.set(0, 1.28, 0)); }
 
   step(dt, camera) {
@@ -136,18 +158,32 @@ export class Pip {
     }
     // where to look: at the visitor while talking, otherwise between the fire and whoever is there
     this.glance -= dt; if (this.glance < 0) { this.atCam = !this.atCam; this.glance = this.atCam ? 7 + Math.random() * 5 : 2 + Math.random() * 2; }
-    camera.getWorldPosition(this.camPos); const p = this.root.position;
+    camera.getWorldPosition(this.camPos); const p = this.pos;
+    this.wander(dt);
+    let walking = 0, heading = 0;
+    if (this.path.length) {
+      const q = this.path[0], dx = q.x - this.pos.x, dz = q.z - this.pos.z, d = Math.hypot(dx, dz), v = .62 * dt;
+      heading = Math.atan2(dx, dz); walking = 1;
+      if (d <= v + .02) { this.pos.set(q.x, 0, q.z); this.path.shift(); if (!this.path.length) this.arrived(); } else { this.pos.x += dx / d * v; this.pos.z += dz / d * v; }
+    }
+    this.pace = lerp(this.pace, walking, k(8));
+    // on the stump when home, stepping down onto the snow as Pip moves away from it
+    const sit = 1 - THREE.MathUtils.smoothstep(this.pos.distanceTo(this.home), .08, .56), w = t * 9, step = Math.abs(Math.sin(w)) * .05 * this.pace;
+    const baseY = lerp(.11, .38, sit) + Math.sin(sit * Math.PI) * .16 + step;
     const toCam = Math.atan2(this.camPos.x - p.x, this.camPos.z - p.z), toFire = Math.atan2(-p.x, -p.z);
     const front = toCam + wrap(toFire - toCam) * .16; // sit a little turned towards the fire
-    const bodyTo = tend ? toFire : this.engaged ? toCam + wrap(toFire - toCam) * .1 : front;
-    this.bodyYaw += wrap(bodyTo - this.bodyYaw) * k(tend ? 5 : 2.2);
-    const cam = (this.engaged || this.atCam) && !tend, want = cam ? toCam : toFire;
+    const bodyTo = walking ? heading : tend ? toFire : this.engaged ? toCam + wrap(toFire - toCam) * .1 : front;
+    this.bodyYaw += wrap(bodyTo - this.bodyYaw) * k(tend || walking ? 5 : 2.2);
+    const moon = this.spot === 'moon' && !walking && !this.engaged, cam = (this.engaged || (this.atCam && !walking)) && !tend && !moon, want = cam ? toCam : moon ? Math.atan2(-90 - p.x, -130 - p.z) : walking ? heading : toFire;
     let hy = Math.max(-.95, Math.min(.95, wrap(want - this.bodyYaw))) + (cam ? this.ptr[0] * .3 : 0);
-    const dist = Math.hypot(this.camPos.x - p.x, this.camPos.z - p.z), hp = cam ? -Math.atan2(this.camPos.y - 1.15, dist) * .8 + this.ptr[1] * .12 : .1;
+    const dist = Math.hypot(this.camPos.x - p.x, this.camPos.z - p.z), hp = cam ? -Math.atan2(this.camPos.y - 1.15, dist) * .8 + this.ptr[1] * .12 : moon ? -.42 : .1;
     this.look[0] += (hy - this.look[0]) * k(4); this.look[1] += (hp - this.look[1]) * k(4);
-    this.fig.rotation.y = this.bodyYaw; this.fig.position.y = .38 + hop;
-    const br = Math.sin(t * 1.9) * .01; this.body.scale.set(1 - br * .4, 1 + br, 1 - br * .4); this.body.rotation.set(lean, 0, roll);
-    this.boots.forEach((b, i) => { b.rotation.x = Math.sin(t * 1.4 + i * 2.2) * .13 + (this.act?.name === 'dance' ? Math.sin(t * 7 + i * 3) * .3 : 0); });
+    this.fig.rotation.y = this.bodyYaw; this.fig.position.set((p.x - this.root.position.x) / this.k, baseY + hop, (p.z - this.root.position.z) / this.k);
+    this.staff.position.y = -baseY + Math.max(0, Math.sin(w * .5)) * .07 * this.pace;
+    const br = Math.sin(t * 1.9) * .01; this.body.scale.set(1 - br * .4, 1 + br, 1 - br * .4); this.body.rotation.set(lean + this.pace * .05, 0, roll + Math.sin(w) * .05 * this.pace);
+    this.boots.forEach((b, i) => { const s = i ? 1 : -1, sw = Math.sin(w + i * Math.PI) * this.pace;
+      b.position.set(s * lerp(.17, .2, sit), lerp(.16, .13, sit) - step + Math.max(0, sw) * .09, lerp(.03, .4, sit) + Math.cos(w + i * Math.PI) * .13 * this.pace);
+      b.rotation.x = (Math.sin(t * 1.4 + i * 2.2) * .13) * sit - sw * .3 + (this.act?.name === 'dance' ? Math.sin(t * 7 + i * 3) * .3 : 0); });
     const tl = { smug: .09, curious: .16, sad: -.07, happy: .06, sleepy: .08 }[this.mood] || 0; this.hr = lerp(this.hr || 0, tl + Math.sin(t * .8) * .02, k(5));
     this.head.rotation.set(this.look[1] + nod + (this.mood === 'sad' ? .1 : 0), this.look[0] + shake, this.hr - roll * .5);
     this.lag = lerp(this.lag, hop * 2, k(5)); this.tip.rotation.set(-this.lag * .5 + Math.sin(t * 1.5) * .025, 0, Math.sin(t * 1.2) * .035 + this.lag * .3 - roll * .5);
