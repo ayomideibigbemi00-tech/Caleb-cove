@@ -410,3 +410,5 @@ body.pipping .lanterns{opacity:.35}
 .piptrail i.on:nth-of-type(3n+1){background:#7fdca4;box-shadow:0 0 9px 2px rgba(90,220,150,.55)}
 .pipnote:not([hidden])~.piptrail{display:none}
 @media(max-width:400px){.piptrail{gap:7px;padding:5px 12px}}
+.pipai{margin:0!important;font-size:12px!important;color:#c3cede!important;text-align:center;max-width:none!important}
+.pipai[hidden],.pipnote:not([hidden])~.pipai{display:none!important}
