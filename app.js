@@ -858,13 +858,16 @@ let drawCard = () => {};
   const cv = $('cardcv'), x = cv.getContext('2d'), W = 1080, H = 1350;
   let style = 'fire', bg = null;
   const og = new Image(); og.src = 'card-bg.jpg'; og.onload = () => { bg = og; drawCard(); };
+  // People often type "To Tolu" or "Dear Tolu"; the card already says "Dear", so drop their own lead-in word.
+  const cardTo = () => $('cto').value.trim().replace(/^(dear|to)\b[\s,:]*/i, '').replace(/[\s,]+$/, '');
+  const cardFrom = () => $('cfrom').value.trim().replace(/^(from|love)\b[\s,:]*/i, '');
   $('cto').value = ''; $('cfrom').value = savedName;
   const wrap = (t, maxW) => { const words = t.split(/\s+/), lines = []; let l = ''; for (const w of words) { const tt = l ? l + ' ' + w : w; if (x.measureText(tt).width > maxW && l) { lines.push(l); l = w; } else l = tt; } if (l) lines.push(l); return lines; };
   const rng = seed => { let t = hashNum(seed) * 4294967295 >>> 0; return () => { t = t + 0x6D2B79F5 >>> 0; let r = Math.imul(t ^ t >>> 15, 1 | t); r = r + Math.imul(r ^ r >>> 7, 61 | r) ^ r; return ((r ^ r >>> 14) >>> 0) / 4294967296; }; };
   const snow = (n, seed) => { const R = rng(seed); x.fillStyle = '#fff'; for (let i = 0; i < n; i++) { const a = R(), b = R(), r = 1.5 + R() * 4; x.globalAlpha = 0.35 + a * 0.5; x.beginPath(); x.arc(a * W, b * H, r, 0, 6.283); x.fill(); } x.globalAlpha = 1; };
   drawCard = async () => {
     try { await Promise.all([document.fonts.load('80px "DM Serif Display"'), document.fonts.load('60px Caveat'), document.fonts.load('40px Inter')]); } catch (e) {}
-    const to = $('cto').value.trim(), msg = $('cmsg').value.trim(), from = $('cfrom').value.trim();
+    const to = cardTo(), msg = $('cmsg').value.trim(), from = cardFrom();
     let ink = '#fff', accent = '#ffc46b';
     if (style === 'fire') {
       x.fillStyle = '#0a1220'; x.fillRect(0, 0, W, H);
@@ -896,11 +899,11 @@ let drawCard = () => {};
   $('cstyle').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; style = b.dataset.s; $('cstyle').querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === b)); drawCard(); };
   const blob = () => new Promise(r => cv.toBlob(r, 'image/png'));
   const site = location.origin + location.pathname;
-  const fname = () => 'christmas-card' + ($('cto').value.trim() ? '-for-' + $('cto').value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') : '') + '.png';
+  const fname = () => 'christmas-card' + (cardTo() ? '-for-' + cardTo().toLowerCase().replace(/[^a-z0-9]+/g, '-') : '') + '.png';
   $('csave').onclick = async () => { await drawCard(); const b = await blob(); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = fname(); a.click(); $('cstatus').textContent = 'Saved. You can send the picture from your photos or downloads.'; };
   $('cshare').onclick = async () => {
     await drawCard(); const b = await blob(), file = new File([b], fname(), { type: 'image/png' });
-    const to = $('cto').value.trim(), from = $('cfrom').value.trim();
+    const to = cardTo(), from = cardFrom();
     const text = `${to ? 'For ' + to + ': ' : ''}a Christmas card from ${from || 'me'} 🎄 Come sit by the fire:`;
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file], text: text + ' ' + site }); $('cstatus').textContent = 'Shared!'; return; } catch (e) { if (e.name === 'AbortError') return; }
@@ -1117,7 +1120,7 @@ $('ldate').textContent = new Date().toLocaleDateString(undefined, { month: 'long
 $('letterLantern').onclick = () => { location.hash = '#/'; setTimeout(() => $('lanternOpen').click(), 300); };
 /* ---------- pick up new versions of the site without a manual refresh ---------- */
 {
-  const BUILD = '18';
+  const BUILD = '19';
   const check = async () => {
     try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const { v } = await r.json();
       if (v && v !== BUILD && !playing && sessionStorage.getItem('cove-reloaded') !== v) { sessionStorage.setItem('cove-reloaded', v); location.reload(); } } catch (e) {}
