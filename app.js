@@ -1039,6 +1039,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelecto
     try {
       const row = await db.add('lanterns', { name, wish, color: lcolor, owner_token: token }); mine.add(row.id); saveMine();
       add({ id: row.id, name, wish, color: lcolor }, true);
+      dispatchEvent(new CustomEvent('cove:lantern', { detail: { name } }));
       $('lwish').value = ''; closePop($('lanternPop'));
       if (location.hash.replace(/^#\/?/, '') !== '') location.hash = '#/';
     } catch (err) { $('lstatus').textContent = 'The lantern didn\'t take. Try again in a moment.'; }
@@ -1117,7 +1118,7 @@ $('ldate').textContent = new Date().toLocaleDateString(undefined, { month: 'long
 $('letterLantern').onclick = () => { location.hash = '#/'; setTimeout(() => $('lanternOpen').click(), 300); };
 /* ---------- pick up new versions of the site without a manual refresh ---------- */
 {
-  const BUILD = '18';
+  const BUILD = '19';
   const check = async () => {
     try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const { v } = await r.json();
       if (v && v !== BUILD && !playing && sessionStorage.getItem('cove-reloaded') !== v) { sessionStorage.setItem('cove-reloaded', v); location.reload(); } } catch (e) {}
@@ -1128,6 +1129,7 @@ $('letterLantern').onclick = () => { location.hash = '#/'; setTimeout(() => $('l
 {
   const show = () => { const n = store.get('cove-name', ''); $('meName').textContent = n ? n : 'Add your name'; $('meBtn').setAttribute('aria-label', n ? 'Change your name, currently ' + n : 'Add your name'); };
   const ask = () => { $('nname').value = store.get('cove-name', ''); $('nstatus').textContent = ''; $('nameH').textContent = store.get('cove-name', '') ? 'Change your name' : 'Welcome to the Cove 🔥'; openPop('namePop'); };
+  window.coveName = v => { store.set('cove-name', v); nameFields.forEach(f => { $(f).value = v; }); $('gname').dispatchEvent(new Event('change')); show(); };
   $('meBtn').onclick = ask;
   $('nform').onsubmit = e => {
     e.preventDefault(); const v = $('nname').value.trim();
@@ -1139,13 +1141,23 @@ $('letterLantern').onclick = () => { location.hash = '#/'; setTimeout(() => $('l
   };
   nameFields.forEach(f => $(f).addEventListener('change', show));
   show();
-  if (!store.get('cove-name', '') && !store.get('cove-asked', false)) { store.set('cove-asked', true); setTimeout(() => { if (!store.get('cove-name', '') && document.querySelector('.pop:not([hidden])') === null) ask(); }, 2500); }
+  if (!store.get('cove-name', '') && !store.get('cove-asked', false)) { setTimeout(() => { if (!window.pipHere && !store.get('cove-name', '') && document.querySelector('.pop:not([hidden])') === null) { store.set('cove-asked', true); ask(); } }, 6000); }   // Pip asks for a name in person; this is the fallback
 }
 $('areset').onclick = async () => {
   const b = $('areset'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Reset to zero? Tap again'; return; }
   delete b.dataset.sure; b.textContent = 'Reset visitor count';
   try { const { data, error } = await sb.rpc('admin_reset_visitors', { k: adminKey }); if (error || !data) throw error; store.set('cove-ping', ''); $('aresetNote').textContent = 'Visitor count reset.'; loadStats(); }
   catch (e) { $('aresetNote').textContent = 'Couldn\'t reset. Run the latest Supabase file first.'; }
+};
+/* ---------- what Pip may do on the site ---------- */
+window.cove = {
+  store, BAD, KIND, DEMO, setName: v => window.coveName(v),
+  page: () => current, go: p => { location.hash = p === 'home' ? '#/' : '#/' + p; },
+  notes: async () => { posts = await db.list('posts', 'id,name,cat,text,hearts,created_at,reactions', 'created_at'); return posts; },
+  isMine: id => mine.has(id),
+  pin: async (name, text, c) => { const row = await db.add('posts', { name, cat: c, text, owner_token: token }); mine.add(row.id); saveMine(); loadWall(); return row; },
+  carol: () => { const i = Math.floor(Math.random() * CAROLS.length); playAt(CAROLS, i); return CAROLS[i].t; },
+  playing: () => playing
 };
 loadSongs();
 route();

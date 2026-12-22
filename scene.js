@@ -4,6 +4,7 @@ import { EffectComposer } from './lib/postprocessing/EffectComposer.js';
 import { RenderPass } from './lib/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './lib/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from './lib/postprocessing/OutputPass.js';
+import { Pip } from './pip.js?v=19';
 
 // Small seeded random so the scene looks the same on every visit
 let seed = 11;
@@ -349,6 +350,11 @@ export function startScene(canvas, opts = {}) {
     [-0.5, 0.5, 0].forEach(sx => seatPts.push(new THREE.Vector3(sx, 0.5, 0).applyMatrix4(g.matrixWorld)));
   });
 
+  // ---------- Pip, the keeper ----------
+  const PIP = new THREE.Vector3(1.42, 0, -1.02); PIP.y = groundH(PIP.x, PIP.z);
+  const pip = new Pip({ x: PIP.x, y: PIP.y, z: PIP.z, barkMat: logMat, ringMat, snowMat, glowTex: glow.material.map });
+  scene.add(pip.root);
+
   // ---------- post ----------
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
@@ -371,24 +377,64 @@ export function startScene(canvas, opts = {}) {
   const holdSpin = () => { controls.autoRotate = false; clearTimeout(spinTimer); spinTimer = setTimeout(() => { controls.autoRotate = !reduced; }, 5000); };
   controls.addEventListener('start', () => { holdSpin(); canvas.style.cursor = 'grabbing'; });
   controls.addEventListener('end', () => { canvas.style.cursor = 'grab'; });
+  // Instead of circling the fire, drift gently from side to side so Pip stays in view.
+  let swayMid = controls.getAzimuthalAngle();
+  controls.addEventListener('end', () => { swayMid = controls.getAzimuthalAngle(); });
+  const sway = () => { const d = controls.getAzimuthalAngle() - swayMid, w = Math.atan2(Math.sin(d), Math.cos(d)), s = controls.autoRotateSpeed; if (w < -0.22 && s > 0 || w > 0.22 && s < 0) controls.autoRotateSpeed = -s; };
   // Trackpads: a two-finger sideways swipe turns the view too.
   const off = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   canvas.addEventListener('wheel', e => {
     if (!controls.enabled || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
     e.preventDefault(); holdSpin();
     off.copy(camera.position).sub(controls.target).applyAxisAngle(up, e.deltaX * 0.004);
-    camera.position.copy(controls.target).add(off);
+    camera.position.copy(controls.target).add(off); swayMid = controls.getAzimuthalAngle();
   }, { passive: false });
 
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
     renderer.setSize(w, h, false); composer.setSize(w, h);
     camera.aspect = w / h;
-    camera.fov = w / h < 0.9 ? 56 : 38;
-    if (w > 900) camera.setViewOffset(w, h, -w * 0.2, h * 0.04, w, h); else camera.setViewOffset(w, h, 0, h * 0.14, w, h);
+    frameView();
+  }
+  // Moving between the wide view and a close-up of Pip: f goes from 0 to 1.
+  let f = 0, fTo = 0; const wide = camera.position.clone(), wideTarget = controls.target.clone(), close = new THREE.Vector3(), closeTarget = new THREE.Vector3();
+  const mixN = (a, b, k) => a + (b - a) * k;
+  function frameView() {
+    const w = canvas.clientWidth, h = canvas.clientHeight, k = f * f * (3 - 2 * f), big = w > 900;
+    camera.fov = mixN(w / h < 0.9 ? 56 : 38, w / h < 0.9 ? 44 : 34, k);
+    camera.setViewOffset(w, h, mixN(big ? -w * 0.2 : w < h ? w * 0.17 : 0, 0, k), mixN(h * (big ? 0.04 : 0.14), h * (w < h ? 0.05 : 0.08), k), w, h);
     camera.updateProjectionMatrix();
   }
-  const ro = new ResizeObserver(resize); ro.observe(canvas); resize();
+  function moveFocus(dt) {
+    if (f === fTo) return false;
+    f = fTo > f ? Math.min(fTo, f + dt / 1.3) : Math.max(fTo, f - dt / 1.1);
+    const k = f * f * (3 - 2 * f); camera.position.lerpVectors(wide, close, k); controls.target.lerpVectors(wideTarget, closeTarget, k); camera.lookAt(controls.target); frameView();
+    if (f === 0) { controls.enabled = true; controls.update(); }
+    return true;
+  }
+  function focus(on) {
+    if (on && fTo === 0) {
+      if (f === 0) { wide.copy(camera.position); wideTarget.copy(controls.target); }
+      const a = Math.atan2(wide.x - PIP.x, wide.z - PIP.z), out = Math.atan2(PIP.x, PIP.z), d = Math.atan2(Math.sin(out - a), Math.cos(out - a));
+      const b = Math.abs(d) > 1.7 ? out - Math.sign(d) * 1.1 : a, R = canvas.clientWidth / canvas.clientHeight < 0.9 ? 5.3 : 5.6; // never look at Pip through the flames
+      closeTarget.set(PIP.x, PIP.y + 0.92, PIP.z); close.set(PIP.x + Math.sin(b) * R, PIP.y + 1.55, PIP.z + Math.cos(b) * R);
+      controls.enabled = false;
+    }
+    fTo = on ? 1 : 0; pip.engaged = on ? 1 : 0;
+    if (reduced) { moveFocus(9); snap(); }
+  }
+  const snap = () => { for (let i = 0; i < 6; i++) pip.step(0.25, camera); composer.render(); };
+  // tapping Pip starts a chat
+  const ray = new THREE.Raycaster(), at = new THREE.Vector2(); let downAt = null, hoverT = 0;
+  const overPip = e => { const r = canvas.getBoundingClientRect(); at.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); ray.setFromCamera(at, camera); const p = pip.root.position; return ray.ray.distanceSqToPoint(new THREE.Vector3(p.x, p.y + 0.85, p.z)) < 0.36; };
+  canvas.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
+  canvas.addEventListener('pointerup', e => { if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 8 && overPip(e)) dispatchEvent(new Event('cove:pip')); downAt = null; });
+  canvas.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return; const r = canvas.getBoundingClientRect(), h = pip.headPoint().project(camera);
+    pip.ptr = [Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width * 2 - 1 - h.x) * 1.2)), Math.max(-1, Math.min(1, (h.y - 0.15 - (1 - (e.clientY - r.top) / r.height * 2)) * 1.2))];
+    if (!e.buttons && e.timeStamp - hoverT > 60) { hoverT = e.timeStamp; canvas.style.cursor = overPip(e) ? 'pointer' : fTo ? 'default' : 'grab'; }
+  });
+  const ro = new ResizeObserver(() => { resize(); if (reduced) composer.render(); }); ro.observe(canvas); resize();
 
   let party = 0, boost = 0;
   let visible = true, last = performance.now(), time = 0, running = true, paused = false;
@@ -443,9 +489,9 @@ export function startScene(canvas, opts = {}) {
     if (!visible || paused || document.hidden) { fpsT = fpsN = 0; return; }
     // watch the frame rate for a couple of seconds at a time, and go lighter if it struggles
     if (raw < 0.5) { warm += raw; if (warm > 1.5) { fpsT += raw; fpsN++; if (fpsT > 2) { if (fpsN / fpsT < 38 && tier > 0) { tier--; applyTier(); warm = 0; } fpsT = fpsN = 0; } } }
-    step(dt); controls.update(); composer.render();
+    step(dt); pip.step(dt, camera); if (!moveFocus(dt) && f === 0) { sway(); controls.update(); } composer.render();
   }
-  if (reduced) { step(1.3); controls.update(); composer.render(); setTimeout(() => composer.render(), 300); }
+  if (reduced) { step(1.3); controls.update(); snap(); setTimeout(() => composer.render(), 300); }
   else requestAnimationFrame(frame);
 
   return {
@@ -457,6 +503,14 @@ export function startScene(canvas, opts = {}) {
       return seatPts.map(p => { v.copy(p).project(camera); return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, ok: v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 }; });
     },
     quality() { return ['low', 'medium', 'high'][tier]; },
+    pip: {
+      focus, mood(m) { pip.setMood(m); if (reduced) snap(); }, say(s) { if (!reduced) pip.say(s); }, play(n) { if (!reduced) pip.play(n); },
+      flare() { if (party) return; party = 1; setTimeout(() => { party = 0; }, 1600); },
+      // screen position of the top of Pip's hood
+      point() { const v = pip.headPoint().project(camera); return { x: (v.x + 1) / 2 * canvas.clientWidth, y: (1 - v.y) / 2 * canvas.clientHeight, ok: v.z < 1 && Math.abs(v.x) < 1 && v.y > -1 }; }
+    },
+    // move everything forward by dt and draw once (used for testing)
+    tick(dt) { step(dt); pip.step(dt, camera); if (!moveFocus(dt) && f === 0) { sway(); controls.update(); } composer.render(); },
     renderOnce() { step(0.016); controls.update(); composer.render(); },
     pause() { paused = true; },
     resume() { paused = false; last = performance.now(); resize(); },

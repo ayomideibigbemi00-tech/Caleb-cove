@@ -369,3 +369,36 @@ footer.tiny button:hover{opacity:1}
 }
 @media(max-width:700px){.hero h1{font-size:clamp(44px,13vw,60px)}}
 .shareopts{display:grid;gap:8px}.shareopts .chip{text-decoration:none;color:inherit}
+/* Pip, the keeper */
+.pipbub{position:absolute;left:0;top:0;z-index:3;border:0;background:#fff8ea;color:#2b1c14;font:600 17px/1.35 Inter,system-ui,sans-serif;text-align:left;padding:12px 17px;border-radius:20px;width:max-content;max-width:min(320px,calc(100vw - 32px));box-shadow:0 10px 34px rgba(0,0,0,.45);will-change:transform;overflow-wrap:anywhere}
+.pipbub::after{content:"";position:absolute;left:var(--tail,50%);bottom:-9px;width:20px;height:12px;margin-left:-10px;background:#fff8ea;clip-path:polygon(0 0,100% 0,45% 100%)}
+.pipbub.dots span::after{content:"";display:inline-block;width:34px;height:8px;background:radial-gradient(circle 4px,#8a6a50 98%,transparent) 0 50%/13px 8px;animation:pipdots 1s steps(4) infinite}
+@keyframes pipdots{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 -10% 0 0)}}
+body.pipping .pipbub{cursor:default}
+body.popped .pipbub{visibility:hidden}
+.pipchip{border-color:var(--gold)!important;color:var(--gold);font-weight:600}
+.hero .copy{transition:opacity .35s}
+body.pipping .hero .copy{opacity:0;visibility:hidden}
+body.pipping .seats,body.pipping .hint,body.pipping[data-page=home] footer.tiny{display:none}
+body.pipping .lanterns{opacity:.35}
+.pipbar{position:absolute;z-index:4;left:50%;transform:translateX(-50%);bottom:calc(var(--dock) + 28px + env(safe-area-inset-bottom));width:min(640px,calc(100% - 24px));display:grid;gap:10px;justify-items:center}
+.pipbar[hidden],.pipnote[hidden]{display:none}
+.pipyou{margin:0!important;font-size:15px!important;color:#fff!important;background:rgba(6,10,20,.6);border-radius:999px;padding:5px 14px;max-width:100%!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pipyou:empty{display:none}
+#pipChips{justify-content:center}
+#pipChips .chip{background:rgba(10,18,32,.78);border-color:rgba(255,255,255,.28);text-decoration:none;display:inline-flex;align-items:center;min-height:44px}
+#pipChips .chip:hover{border-color:var(--gold)}
+.pipform{display:flex;gap:8px;align-items:center;width:100%;background:rgba(10,18,32,.88);border:1px solid var(--line);border-radius:999px;padding:6px 6px 6px 8px}
+.pipform input{flex:1;background:none;border:0;color:var(--ink);padding:10px 12px;min-height:44px}
+.pipform input:focus-visible{outline:0}.pipform:focus-within{border-color:var(--gold)}
+.pipform input::placeholder{color:var(--soft)}
+.pipform .ic{flex:none;width:44px;height:44px}
+.pipnote{width:min(420px,100%);background:#fff3a8;color:#33280f;border-radius:4px;padding:16px 18px;display:grid;gap:10px;box-shadow:0 18px 44px rgba(0,0,0,.5);transform:rotate(-.6deg)}
+.pipnote label{font-weight:600;font-size:14px}
+.pipnote textarea{width:100%;border:1px dashed rgba(60,45,10,.4);border-radius:6px;background:rgba(255,255,255,.35);color:inherit;font:500 23px/1.25 Caveat,cursive;padding:8px 10px;resize:none;min-height:88px}
+.pipnote .chip{color:#33280f;border-color:rgba(60,45,10,.35);padding:6px 12px;font-size:14px}
+.pipnote .chip[aria-pressed=true]{background:#33280f;border-color:#33280f;color:#fff3a8}
+.pipnote .ghost{color:#33280f;background:transparent;border-color:rgba(60,45,10,.4);backdrop-filter:none}
+@media(max-width:700px){.pipbub{font-size:16px;padding:10px 14px;max-width:min(270px,calc(100vw - 24px))}.pipbar{gap:8px;bottom:calc(var(--dock) + 22px + env(safe-area-inset-bottom))}#pipChips{gap:6px}#pipChips .chip{padding:8px 13px;font-size:14px}}
+@media(max-height:720px){.pipnote{padding:10px 14px;gap:7px}.pipnote label{font-size:13px}.pipnote textarea{min-height:62px;font-size:21px}.pipnote .chip{min-height:36px;padding:4px 10px;font-size:13px}.pipnote .btn{min-height:44px;padding:8px 18px}}
+@media(max-width:400px){.pipform .btn{padding:10px 16px}}
