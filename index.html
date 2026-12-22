@@ -19,7 +19,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 6c6 12 16 16 16 30a16 16 0 0 1-32 0c0-8 5-12 8-18 2 6 4 8 6 8-2-8 0-14 2-20z' fill='%23ff7a2f'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 </head>
 <body>
@@ -50,7 +50,8 @@
     <canvas id="fw" aria-hidden="true"></canvas>
     <div class="lanterns" id="lanterns" aria-hidden="true"></div>
     <div class="seats" id="seats" aria-hidden="true"></div>
-    <div class="copy"><div class="wrap">
+    <button type="button" class="pipbub" id="pipBub" hidden><span id="pipText"></span></button>
+    <div class="copy" id="heroCopy"><div class="wrap">
       <div class="toprow"><div class="count" id="count"><b>…</b><span>days until Christmas</span></div><div class="here" id="here" hidden><i></i><span id="hereText"></span></div><button type="button" class="here me" id="meBtn"><span aria-hidden="true">✎</span> <span id="meName">Add your name</span></button></div>
       <div class="xmasline">It's Christmas in the Cove <button class="btn small" id="xmasGo">Light it up again</button></div>
       <h1>Caleb's Cove</h1>
@@ -60,11 +61,26 @@
         <button class="btn ghost" id="heroPlay">Play Christmas music</button>
       </div>
       <div class="fireacts">
+        <button type="button" class="chip pipchip" id="pipOpen" hidden>Talk to Pip</button>
         <a class="chip" href="#/letter"><span aria-hidden="true">💌</span> A letter from Caleb</a>
         <button type="button" class="chip" id="lanternOpen"><span aria-hidden="true">🏮</span> Light a lantern</button>
         <button type="button" class="chip" id="mallowOpen"><span aria-hidden="true">🔥</span> Roast a marshmallow</button>
       </div>
     </div></div>
+    <section class="pipbar" id="pipBar" aria-label="Chat with Pip" hidden>
+      <p class="pipyou" id="pipYou"></p>
+      <form class="pipnote" id="pipNote" hidden>
+        <label for="pipNoteText">Your note for the wall</label>
+        <textarea id="pipNoteText" maxlength="600" rows="3"></textarea>
+        <div class="chips" id="pipCats" role="group" aria-label="Kind of gratitude"></div>
+        <div class="row"><button class="btn" type="submit" id="pipPin">Pin it</button><button class="btn ghost" type="button" id="pipNoPin">Not now</button></div>
+      </form>
+      <div class="piptrail" id="pipTrail" role="img"><span id="pipTrailN"></span></div>
+      <div class="chips" id="pipChips"></div>
+      <form class="pipform" id="pipForm"><label class="sr" for="pipIn">Say something to Pip</label><input id="pipIn" maxlength="400" autocomplete="off" enterkeyhint="send" placeholder="Say something to Pip"><button class="btn" type="submit">Send</button><button class="ic" type="button" id="pipClose" aria-label="Stop chatting"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" fill="none"/></svg></button></form>
+      <p class="pipai" id="pipAi" hidden>Pip's replies are written by AI and can be wrong. Please don't share private details.</p>
+      <p class="sr" id="pipLive" role="status"></p>
+    </section>
     <div class="hint" aria-hidden="true"><span class="h-fine">Drag the scene to look around</span><span class="h-touch">Swipe sideways to look around</span></div>
   </div>
 </section>
@@ -417,14 +433,15 @@
 </aside>
 <audio id="audio" preload="none"></audio>
 
-<script src="config.js?v=19"></script>
+<script src="config.js?v=20"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
-<script src="app.js?v=19"></script>
+<script src="app.js?v=20"></script>
+<script src="keeper.js?v=20"></script>
 <script type="module">
 const canvas=document.getElementById('world');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 try{
-  const {startScene}=await import('./scene.js');
+  const {startScene}=await import('./scene.js?v=20');
   window.coveScene=startScene(canvas,{reduced,interactive:true});
   window.dispatchEvent(new Event('cove:scene'));
 }catch(e){
