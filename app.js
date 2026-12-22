@@ -970,34 +970,63 @@ addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelecto
   $('lcolor').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; lcolor = b.dataset.c; $('lcolor').querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === b)); };
   $('lanternOpen').onclick = () => { $('lname').value = store.get('cove-name', '') || $('lname').value; $('lstatus').textContent = ''; openPop('lanternPop'); };
   const firePt = () => { const sc = window.coveScene; return sc && sc.project ? sc.project(0, 1.6, 0) : { x: layer.clientWidth * 0.7, y: layer.clientHeight * 0.5 }; };
-  // A lantern rises from the fire, drifts and fades high in the sky, then floats up again from somewhere new.
+  // Lanterns fly in fixed "slots": evenly spaced lanes across the sky, and in each lane a few lanterns spaced
+  // evenly in time, so they never bunch up or cover each other. Neighbouring lanes are offset in height too.
+  const ROWS = 3, DUR = 66000, slots = [];
+  let lanes = 0;
+  const laneCount = () => Math.max(3, Math.min(10, Math.floor(layer.clientWidth / 120)));
+  const order = () => { // fill slots spread out: first one per lane in a scattered lane order, then the next row, etc.
+    const L = lanes, perm = [...Array(L).keys()].sort((p, q) => ((p * 0.618034) % 1) - ((q * 0.618034) % 1)), out = [];
+    for (let r = 0; r < ROWS; r++) perm.forEach(l => out.push(r * L + l));
+    return out;
+  };
+  let fillOrder = [];
+  const relayout = () => {
+    const L = laneCount(); if (L === lanes) return;
+    const live = slots.filter(Boolean); lanes = L; slots.length = 0; slots.length = L * ROWS; fillOrder = order();
+    live.slice(-L * ROWS).forEach((o, i) => { o.slot = fillOrder[i]; slots[o.slot] = o; });
+    live.slice(0, Math.max(0, live.length - L * ROWS)).forEach(o => o.el.remove());
+  };
+  const slotPos = (slot, now, w, h) => {
+    const lane = slot % lanes, row = Math.floor(slot / lanes);
+    const phase = (row + ((lane * 0.618034) % 1)) / ROWS, k = ((now / DUR) + phase) % 1;
+    const lw = w * 0.88 / lanes, x = w * 0.06 + lw * (lane + 0.5) + Math.sin(now / 3200 + slot) * Math.min(18, lw * 0.18);
+    return { k, x, y: h * 0.97 - (h * 0.97 + 90) * Math.pow(k, 0.85) };
+  };
   const add = (l, fresh) => {
     if (shown.has(l.id)) return; shown.add(l.id);
+    if (!lanes) relayout();
     const el = document.createElement('div'), [a, b] = LC[l.color] || LC.amber;
     el.className = 'lan'; el.style.setProperty('--a', a); el.style.setProperty('--b', b);
     el.innerHTML = `<i></i><span>${esc(l.name)}${l.wish ? `<em>${esc(l.wish)}</em>` : ''}</span>`;
     layer.appendChild(el);
-    const W = () => layer.clientWidth, H = () => layer.clientHeight;
-    const r = k => hashNum(l.id + k);
-    let t0 = performance.now() - (fresh ? 0 : r('t') * 60000), dur = 50000 + r('d') * 30000, sx = r('x'), sway = 20 + r('s') * 40, ph = r('p') * 6;
-    let start = fresh ? firePt() : null;
+    // take a free slot in spread-out order; if the sky is full, the oldest lantern gives up its slot
+    let slot = fillOrder.find(s => !slots[s]);
+    if (slot === undefined) { const old = slots.filter(Boolean).sort((p, q) => p.at - q.at)[0]; slot = old.slot; old.el.remove(); }
+    const me = { el, slot, at: performance.now() }; slots[slot] = me;
+    let first = fresh ? { t0: performance.now(), from: firePt() } : null, waiting = false;
     const step = now => {
-      if (!el.isConnected) return;
+      if (!el.isConnected) { if (slots[me.slot] === me) slots[me.slot] = null; return; }
       requestAnimationFrame(step);
       if (current !== 'home' || document.hidden) return;
-      let k = ((now - t0) % dur) / dur, lap = Math.floor((now - t0) / dur);
-      if (lap > 0) start = null;
-      const w = W(), h = H(), x0 = start ? start.x : w * (0.08 + sx * 0.84), y0 = start ? start.y : h * 0.95;
-      const tx = start ? x0 + (sx - 0.5) * w * 0.4 : x0;
-      const x = x0 + (tx - x0) * k + Math.sin(now / 3000 + ph) * sway, y = y0 - (y0 + 80) * Math.pow(k, 0.85);
-      const sc = 1 - k * 0.55, op = Math.min(1, k * 8) * (k > 0.8 ? (1 - k) / 0.2 : 1);
+      const w = layer.clientWidth, h = layer.clientHeight, p = slotPos(me.slot, now, w, h);
+      let x, y, k;
+      if (first) { // a new lantern rises from the fire, drifting towards its own lane
+        k = (now - first.t0) / DUR;
+        if (k >= 1) { first = null; waiting = true; el.style.opacity = 0; return; }
+        x = first.from.x + (p.x - first.from.x) * Math.min(1, k * 2.2); y = first.from.y - (first.from.y + 90) * Math.pow(k, 0.85);
+      } else {
+        if (waiting) { if (p.k > 0.03) { el.style.opacity = 0; return; } waiting = false; }
+        ({ x, y, k } = p);
+      }
+      const sc = 1 - k * 0.5, op = Math.min(1, k * 10) * (k > 0.82 ? (1 - k) / 0.18 : 1);
       el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${sc.toFixed(3)})`; el.style.opacity = op.toFixed(3);
     };
     requestAnimationFrame(step);
-    while (layer.children.length > 36) { layer.firstChild.remove(); }
   };
+  addEventListener('resize', () => { if (lanes) relayout(); });
   const load = async () => {
-    try { lanterns = await db.list('lanterns', 'id,name,wish,color,created_at', 'created_at'); lanterns.slice(0, 36).reverse().forEach(l => add(l, false)); } catch (e) {}
+    try { lanterns = await db.list('lanterns', 'id,name,wish,color,created_at', 'created_at'); lanterns.slice(0, 30).reverse().forEach(l => add(l, false)); } catch (e) {}
   };
   load();
   if (sb && sb.channel) sb.channel('cove-lanterns').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'lanterns' }, p => add(p.new, true)).subscribe();
@@ -1088,7 +1117,7 @@ $('ldate').textContent = new Date().toLocaleDateString(undefined, { month: 'long
 $('letterLantern').onclick = () => { location.hash = '#/'; setTimeout(() => $('lanternOpen').click(), 300); };
 /* ---------- pick up new versions of the site without a manual refresh ---------- */
 {
-  const BUILD = '17';
+  const BUILD = '18';
   const check = async () => {
     try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const { v } = await r.json();
       if (v && v !== BUILD && !playing && sessionStorage.getItem('cove-reloaded') !== v) { sessionStorage.setItem('cove-reloaded', v); location.reload(); } } catch (e) {}

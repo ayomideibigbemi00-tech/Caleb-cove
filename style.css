@@ -317,8 +317,8 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .lan{position:absolute;left:0;top:0;width:0;height:0;opacity:0;will-change:transform,opacity}
 .lan i{position:absolute;left:-13px;top:-36px;width:26px;height:34px;border-radius:9px 9px 6px 6px/14px 14px 6px 6px;background:radial-gradient(ellipse at 50% 75%,#fff6d8 0,var(--a) 35%,var(--b) 100%);box-shadow:0 0 18px 6px color-mix(in srgb,var(--b) 55%,transparent),0 0 60px 18px color-mix(in srgb,var(--b) 25%,transparent);animation:lanflk 1.8s ease-in-out infinite}
 .lan i::after{content:"";position:absolute;left:8px;right:8px;bottom:-3px;height:3px;border-radius:2px;background:#5a3a22}
-.lan span{position:absolute;left:0;top:4px;transform:translateX(-50%);white-space:nowrap;font:600 11px Inter,sans-serif;color:#fff;text-shadow:0 1px 6px #000;text-align:center;opacity:.85}
-.lan em{display:block;font:500 13px Caveat,cursive;font-style:normal;opacity:.9}
+.lan span{position:absolute;left:0;top:4px;transform:translateX(-50%);width:max-content;max-width:150px;overflow-wrap:anywhere;font:600 11px Inter,sans-serif;color:#fff;text-shadow:0 1px 6px #000;text-align:center;opacity:.85}
+.lan em{display:block;line-height:1.05;font:500 13px Caveat,cursive;font-style:normal;opacity:.9}
 @keyframes lanflk{50%{filter:brightness(1.18)}}
 /* pop-up panels */
 .pop{position:fixed;inset:0;z-index:40;background:rgba(3,6,12,.55);backdrop-filter:blur(4px);display:grid;place-items:center;padding:16px}
