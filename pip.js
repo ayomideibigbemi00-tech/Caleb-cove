@@ -113,7 +113,7 @@ export class Pip {
     this.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, opacity: .35, depthWrite: false, blending: THREE.AdditiveBlending })); this.halo.scale.setScalar(.9); this.halo.position.y = -.26; this.lamp.add(this.halo);
     this.light = new THREE.PointLight(0xffb066, 1.1, 5, 2); this.light.position.set(.2, 1.25, 1.0); this.fig.add(this.light);
 
-    this.t = 0; this.bodyYaw = .75; this.mood = 'neutral'; this.m = { ...MOODS.neutral }; this.blink = 2; this.talk = 0;
+    this.t = 0; this.bodyYaw = .32; this.mood = 'neutral'; this.m = { ...MOODS.neutral }; this.blink = 2; this.talk = 0;
     this.look = [0, 0]; this.act = null; this.lag = 0; this.engaged = 0; this.glance = 9; this.atCam = true; this.camPos = V(0, 1, 5); this.ptr = [0, 0]; this.lArm = V(-.4, -1, .5);
   }
   setMood(m) { if (MOODS[m]) this.mood = m; }
