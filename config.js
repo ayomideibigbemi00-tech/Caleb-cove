@@ -4,5 +4,5 @@ window.COVE_CONFIG = {
   supabaseUrl: 'https://xwmxdhxzcytobecyepjl.supabase.co',
   supabaseAnonKey: 'sb_publishable_H1tBmhqR5v-0heCP25pJFQ_wPkaHBE5',
   // Pip's AI helper (ai/pip-worker.js on Cloudflare). Leave empty and Pip uses written lines.
-  pipUrl: ''
+  pipUrl: 'https://caleb-cove-pip.tinsel-connect-relay.workers.dev/'
 };
